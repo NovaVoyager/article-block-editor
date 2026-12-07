@@ -1,0 +1,81 @@
+.article-studio .article-editor .life-guide {
+  display: grid;
+  gap: 14px;
+  container-type: inline-size;
+  margin: 18px 0;
+  padding: clamp(14px, 3%, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffefa;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.article-studio .article-editor .life-guide[hidden],
+.article-studio .article-editor .life-guide [hidden] { display: none; }
+.article-studio .article-editor .life-guide h3,
+.article-studio .article-editor .life-guide p,
+.article-studio .article-editor .life-guide figure { margin: 0; }
+.article-studio .life-guide header small,
+.article-studio .life-guide figcaption { color: var(--muted); font-size: 12px; }
+.article-studio .article-editor .life-guide h3 { font-size: 20px; }
+.article-studio .life-guide .guide-entry,
+.article-studio .life-guide [data-guide-step] { display: grid; gap: 8px; min-width: 0; }
+.article-studio .life-guide .guide-entry { border-top: 1px solid var(--line); padding-top: 10px; }
+.article-studio .life-guide .guide-detail { display: grid; gap: 1px; }
+.article-studio .life-guide .guide-detail > strong { font-size: 12px; color: var(--muted); }
+.article-studio .life-guide .guide-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.article-studio .life-guide button,
+.article-studio .life-guide select {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.article-studio .life-guide button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.article-studio .life-guide .guide-dimension { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.article-studio .life-guide .guide-comparison-wrap { min-width: 0; overflow-x: auto; }
+.article-studio .article-editor .guide-comparison { width: 100%; margin: 0; border-collapse: collapse; table-layout: auto; }
+.article-studio .article-editor .guide-comparison th,
+.article-studio .article-editor .guide-comparison td { min-width: 7em; padding: 8px; border: 1px solid var(--line); text-align: start; vertical-align: top; }
+.article-studio .life-guide .guide-mobile-method { display: none; }
+.article-studio .life-guide .guide-map { position: relative; width: fit-content; max-width: 100%; }
+.article-studio .life-guide .guide-figure img { display: block; max-width: 100%; height: auto; margin: 0; }
+.article-studio .life-guide .guide-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 2px 5px;
+  border: 2px solid white;
+  border-radius: 50%;
+  color: white;
+  background: #332f29;
+  font: 600 12px/1.2 sans-serif;
+}
+.article-studio .life-guide .guide-pin[aria-pressed="true"] { color: white; background: var(--accent-dark); border-color: white; }
+.article-studio .life-guide .guide-checks { list-style: none; padding: 0; margin: 0; }
+.article-studio .life-guide .guide-checks label { display: flex; align-items: baseline; gap: 8px; }
+.article-studio .life-guide .guide-checks input { flex: none; accent-color: var(--accent-dark); }
+.article-studio .life-guide .guide-sources li > * { display: block; }
+.article-studio .life-guide summary { cursor: pointer; font-weight: 600; }
+.article-studio .life-guide details[open] > summary { margin-bottom: 8px; }
+.article-studio .life-guide .guide-draft { font-weight: 600; }
+@container (max-width: 480px) {
+  .article-studio .life-guide .guide-comparison,
+  .article-studio .life-guide .guide-comparison tbody { display: block; }
+  .article-studio .life-guide .guide-comparison thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .article-studio .life-guide .guide-comparison tbody tr { display: grid; }
+  .article-studio .article-editor .guide-comparison th[scope="row"] { padding-inline: 0; border: 0; border-top: 1px solid var(--line); }
+  .article-studio .article-editor .guide-comparison td { display: grid; grid-template-columns: minmax(0, 1fr) 2fr; gap: 8px; padding: 2px 0 8px; border: 0; }
+  .article-studio .life-guide .guide-mobile-method { display: inline; color: var(--muted); }
+}

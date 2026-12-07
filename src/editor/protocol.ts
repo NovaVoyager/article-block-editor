@@ -1,5 +1,7 @@
 import Ajv, { type ErrorObject } from 'ajv'
 import { getUsedComponents } from '../protocol/business-components'
+import { lifeGuideTestIssues, type LifeGuideAttrs } from './life-guide'
+import { normalizeLifeGuideLabels } from './life-guide-copy'
 import { baseDocumentSchema, currentDocumentSchema } from '../protocol/current-protocol'
 import { normalizeColor } from './text-formatting'
 import { normalizeFontSize } from './font-size'
@@ -34,6 +36,22 @@ export function validateProtocolDocument(document: ProseMirrorJSON): ValidationR
 export function validateProtocolV1Document(document: ProseMirrorJSON): ValidationResult {
   const valid = validateV1(document)
   return { valid: Boolean(valid), errors: valid ? [] : (validateV1.errors ?? []).map(formatError) }
+}
+
+/** Validate a publication payload while still allowing incomplete tests to be saved as drafts. */
+export function validateLifeGuidePublication(document: ProseMirrorJSON): ValidationResult {
+  const result = validateProtocolDocument(document)
+  if (!result.valid) return result
+  const errors: string[] = []
+  function visit(node: ProseMirrorJSON, path: string) {
+    if (node.type === 'lifeGuide' && node.attrs?.kind === 'our_tests') {
+      const attrs = node.attrs as LifeGuideAttrs<'our_tests'>
+      for (const issue of lifeGuideTestIssues(attrs.data)) errors.push(`${path} ${issue}`)
+    }
+    node.content?.forEach((child, i) => visit(child, `${path}/content/${i}`))
+  }
+  visit(document, '')
+  return { valid: errors.length === 0, errors }
 }
 
 function sanitizeNode(node: ProseMirrorJSON): ProseMirrorJSON {
@@ -89,6 +107,12 @@ function sanitizeNode(node: ProseMirrorJSON): ProseMirrorJSON {
       return { type: 'articleButton', attrs: sanitizeButtonAttrs(node.attrs) }
     case 'appGameCard':
       return { type: 'appGameCard', attrs: appGameAttrs(node.attrs as unknown as AppGameCardAttrs) }
+    case 'lifeGuide': {
+      const { kind, title, intro, sources, data, labels: overrides } = (node.attrs ?? {}) as Partial<LifeGuideAttrs>
+      const labels = kind && normalizeLifeGuideLabels(kind, overrides)
+      // Keep snapshots detached even if a host edits nested evidence or ordered lists in place.
+      return { type: 'lifeGuide', attrs: JSON.parse(JSON.stringify({ kind, title, intro, sources, data, labels })) }
+    }
     case 'resourceQuestion': {
       const attrs = node.attrs ?? {}
       return { type: 'resourceQuestion', attrs: {

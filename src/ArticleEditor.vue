@@ -18,6 +18,7 @@ import { bindQuestionOption, findQuestion, paragraphTargets, snapshotResourceQue
 import { createImageUploadManager, DEFAULT_MAX_IMAGE_SIZE, isFileDrag } from './editor/image-upload'
 import { nextImagePosition, pairWithNextImage } from './editor/image-layout'
 import { createProtocolExtensions } from './editor/extensions'
+import { validLifeGuideNode } from './editor/life-guide'
 import { applyTableCommand, getTableContext, type TableCommand, type TableContext } from './editor/table'
 import { editorModules } from './editor/modules'
 import { createEmptyDocument, replaceEditorDocument } from './editor/document'
@@ -96,7 +97,7 @@ const editor = useEditor({
       }
     },
     onLinkClick: click => emit('appGameClick', click),
-  }),
+  }, { isReadonly: () => isReadonly.value }),
   content: createEmptyDocument(),
   editable: !isReadonly.value,
   injectCSS: false,
@@ -203,12 +204,12 @@ function refreshEditorState(currentEditor: CoreEditor | null | undefined = edito
 
 function insertModule(node: ProseMirrorJSON) {
   if (!editor.value || isReadonly.value) return
-  if (node.type === 'resourceQuestion') {
+  if (node.type === 'resourceQuestion' || node.type === 'lifeGuide') {
     const { $to } = editor.value.state.selection
     const pos = $to.depth ? $to.after(1) : $to.pos
     editor.value.view.dispatch(closeHistory(editor.value.state.tr).insert(pos, editor.value.schema.nodeFromJSON(node)).scrollIntoView())
     selectNode(editor.value, pos)
-    showToast('资源问题已插入，请选择资源', 'success')
+    showToast(node.type === 'lifeGuide' ? '已插入生活指南模块，可编辑属性或点击预览' : '资源问题已插入，请选择资源', 'success')
     return
   }
   editor.value.chain().focus().insertContent(node).run()
@@ -254,6 +255,8 @@ function replaceSelectedImage(files: File[]) {
   const type = target.node.type.name
   if (type === 'image' || type === 'appGameCard') {
     void uploadManager()?.upload(files, { kind: type === 'image' ? 'replace' : 'appGameCard', pos: target.pos })
+  } else if (type === 'lifeGuide' && target.node.attrs.kind === 'visual_guide') {
+    void uploadManager()?.upload(files, { kind: 'visualGuide', pos: target.pos })
   }
 }
 
@@ -317,6 +320,7 @@ function handleCanvasDrop(event: DragEvent) {
   if (!currentEditor || isReadonly.value) return
   try {
     const json = JSON.parse(serialized) as ProseMirrorJSON
+    if (json.type === 'lifeGuide' && !validLifeGuideNode(json)) throw new Error('生活指南模块数据不符合协议')
     const node = currentEditor.schema.nodeFromJSON(json)
     const coordinates = currentEditor.view.posAtCoords({ left: event.clientX, top: event.clientY })
     let position = coordinates?.pos ?? currentEditor.state.doc.content.size
@@ -333,6 +337,12 @@ function handleCanvasDrop(event: DragEvent) {
 
 function patchSelectedNode(attributes: Record<string, unknown>) {
   if (!editor.value || !selected.value || isReadonly.value) return
+  if (selected.value.node.type.name === 'lifeGuide') {
+    const tr = closeHistory(editor.value.state.tr)
+    for (const [key, value] of Object.entries(attributes)) tr.setNodeAttribute(selected.value.pos, key, value)
+    editor.value.view.dispatch(tr)
+    return
+  }
   if (selected.value.node.type.name === 'resourceQuestion') {
     const tr = closeHistory(editor.value.state.tr).setNodeMarkup(selected.value.pos, undefined, { ...selected.value.node.attrs, ...attributes })
     const result = validateProtocolDocument(toProtocolJSON(tr.doc.toJSON() as ProseMirrorJSON))

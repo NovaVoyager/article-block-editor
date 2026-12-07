@@ -7,6 +7,7 @@ import resourceQuestionSchema from './resource-question-v1.schema.json'
 import resourceQuestionImageSchema from './resource-question-image-v1.schema.json'
 
 import appGameCardSchema from './app-game-card-v1.schema.json'
+import { lifeGuideSchema } from './life-guide-schema'
 
 const anchorSchema = { type: 'string', minLength: 1, pattern: '\\S', description: 'Stable paragraph/heading anchor, unique within the article. New resource option bindings use the external option ID; existing anchors remain valid.' }
 const anchorAttribute = { name: 'anchorId', type: 'string', required: false, description: anchorSchema.description }
@@ -36,8 +37,9 @@ export const currentDocumentSchema = {
   },
   definitions: {
     ...baseDocumentSchema.definitions,
-    blockNode: { oneOf: [...baseDocumentSchema.definitions.blockNode.oneOf, { $ref: '#/definitions/appGameCard' }] },
+    blockNode: { oneOf: [...baseDocumentSchema.definitions.blockNode.oneOf, { $ref: '#/definitions/appGameCard' }, { $ref: '#/definitions/lifeGuide' }] },
     appGameCard: appGameCardSchema,
+    lifeGuide: lifeGuideSchema,
     resourceQuestion: resourceQuestionSchema,
     resourceQuestionImage: resourceQuestionImageSchema,
     heading: {
@@ -97,6 +99,7 @@ const currentProtocol = {
     { id: 'resource-question', version: 1, schemaId: resourceQuestionSchema.$id },
     { id: 'paragraph-anchor', version: 1 },
     { id: 'app-game-card', version: 1, schemaId: appGameCardSchema.$id },
+    { id: 'life-guide', version: 1, schemaId: lifeGuideSchema.$id },
   ],
   nodes: [...protocolDefinition.nodes.map(node => {
     if (node.type === 'heading') return {
@@ -154,7 +157,33 @@ const currentProtocol = {
       mode: 'component', element: 'app-game-card',
       action: 'Below the item details, render a link when the host resolves a URL from attrs.item and attrs.kind. Resolve at render time. An absent item or URL omits the link.',
     },
+  }, {
+    type: 'lifeGuide', description: 'Reader-interactive life guide. Its kind is the business component ID.',
+    attributes: [
+      { name: 'kind', type: 'string', required: true, allowedValues: businessComponents.filter(c => c.nodeType === 'lifeGuide').map(c => c.id) },
+      { name: 'title', type: 'string', required: true },
+      { name: 'intro', type: 'string', required: true },
+      { name: 'sources', type: 'array', required: true, description: 'Editorial references with publisher, title, reference and supports.' },
+      { name: 'data', type: 'object', required: true, description: 'Kind-specific author content. See documentSchema.definitions.lifeGuide.' },
+      { name: 'labels', type: 'object', required: false, description: 'Per-instance text overrides. Allowed keys and their English defaults are listed for each kind in the document schema.' },
+    ],
+    render: { mode: 'component', element: 'life-guide' },
   }],
+  lifeGuideRules: {
+    labels: 'Use each nonblank labels override, otherwise use its English schema default. Format optionFallback with {index}, pointLabel with {index} and {label}, and progress with {checked} and {total}.',
+    interactions: {
+      try_it_yourself: 'Select an observation, confirm its condition and show the corresponding next step and stop condition. Provide an uncertain outcome and a way to start over.',
+      visual_guide: 'Link numbered hotspots to their text entries. Provide a keyboard-accessible list and retain image credit, alternative text and the photo/diagram distinction.',
+      method_comparison: 'Compare all methods for the selected dimension, including on narrow screens. Keep the conditional recommendation visible.',
+      our_tests: 'Show verified results and limits first. Offer separate disclosures for the method and original records/photos.',
+      interactive_checklist: 'Show grouped tasks, completion criteria and exceptions. Track local progress and keep stop conditions visible regardless of completion.',
+      practical_tips: 'Show the action, applicable conditions and limits before the optional details and alternative.',
+    },
+    state: 'Persist only authored content. Answers, active points, comparison selection, checked tasks and disclosures belong to this reading session.',
+    positions: 'Visual guide hotspot x and y are percentages (0–100) of the displayed image. Comparison method values follow the order of dimensions.',
+    publication: 'Drafts are structurally valid. Before publishing our_tests, require baseline, controlled variable, conditions, repetitions or an explanation, actual result, limitations, original record URLs, real photos and editorial verification. Incomplete or unverified tests must not display results to readers.',
+    links: 'Only navigate to HTTP(S) or relative URLs. Raster base64 data URLs are also supported for images. Treat all other content as plain text.',
+  },
   resourceQuestionRules: {
     data: 'Save the selected resourceId, title, description and options as a snapshot. Option IDs are stable strings supplied by the resource. Do not fetch on render.',
     image: 'Optional attrs.image={src,alt?,title?,width?,height?} is a snapshot from the resource or a separate upload. Render it above the title, fit width to the container and preserve aspect ratio without cropping. Omit when absent; older documents need no image. Selecting a resource replaces the image (omission clears it); uploading only replaces image, not question/bindings/gate settings.',

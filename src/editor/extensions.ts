@@ -14,6 +14,7 @@ import { ParagraphAnchors } from './anchors'
 import { ProtocolResourceQuestion, type ResourceQuestionHandlers } from './resource-question-extension'
 
 import { ProtocolAppGameCard, type AppGameCardOptions } from './app-game-card-extension'
+import { ProtocolLifeGuide, type LifeGuideOptions } from './life-guide-extension'
 
 const ProtocolDocument = Node.create({
   name: 'doc',
@@ -163,7 +164,7 @@ const ProtocolTable = Table.extend({ content: 'tableRow+' }).configure({
 const ProtocolTableRow = TableRow.extend({ content: 'tableCell+' })
 const ProtocolTableCell = TableCell.extend({ content: 'block+' })
 
-export function createProtocolExtensions(resourceQuestionHandlers: ResourceQuestionHandlers = {}, appGameOptions: AppGameCardOptions = {}) {
+export function createProtocolExtensions(resourceQuestionHandlers: ResourceQuestionHandlers = {}, appGameOptions: AppGameCardOptions = {}, lifeGuideOptions: LifeGuideOptions = {}) {
   return [
     StarterKit.configure({
       document: false,
@@ -177,6 +178,7 @@ export function createProtocolExtensions(resourceQuestionHandlers: ResourceQuest
     ProtocolImage,
     ProtocolArticleButton,
     ProtocolAppGameCard.configure(appGameOptions),
+    ProtocolLifeGuide.configure(lifeGuideOptions),
     ProtocolResourceQuestion.configure(resourceQuestionHandlers),
     ParagraphAnchors,
     ProtocolLink,

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Playground only: persistence and business state deliberately live outside the library.
 import { ref } from 'vue'
-import { ArticleEditor, createEmptyDocument, validateProtocolDocument } from './index'
+import { ArticleEditor, createEmptyDocument, getUsedComponents, validateProtocolDocument } from './index'
 import type { AppGameCardClick, AppGameLinkResolver, ArticleEditorError, ArticleEditorExpose, ProseMirrorJSON } from './index'
-import { initialDocument } from './editor/modules'
+import { editorModules, initialDocument } from './editor/modules'
 import { demoImageUpload } from './demo-image-upload'
 import DemoAppGamePicker from './components/DemoAppGamePicker.vue'
 import DemoResourcePicker from './components/DemoResourcePicker.vue'
@@ -11,7 +11,13 @@ import { resourceQuestionDemo } from './demo-resource-question'
 import './playground.css'
 
 const STORAGE_KEY = 'article-studio.protocol-v1.document'
-const cloneSample = () => JSON.parse(JSON.stringify(initialDocument)) as ProseMirrorJSON
+function cloneSample(): ProseMirrorJSON {
+  const sample = structuredClone(initialDocument)
+  const examples = editorModules.flatMap(module => module.createExample ? [module.createExample()] : [])
+  sample.content = [...(sample.content ?? []), ...examples, { type: 'paragraph' }]
+  sample.used_components = getUsedComponents(sample)
+  return sample
+}
 const content = ref<ProseMirrorJSON>(loadDraft())
 const secondContent = ref(createEmptyDocument())
 const editorRef = ref<ArticleEditorExpose | null>(null)

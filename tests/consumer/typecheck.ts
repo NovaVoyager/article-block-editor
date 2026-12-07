@@ -1,6 +1,15 @@
 import type { ArticleEditorProps, ArticleEditorExpose, ArticleEditorError, ImageUploadHandler, ImageUploadContext, ImageUploadResult } from 'article-block-editor'
 import type { ResourceQuestionData, ResourceQuestionImage, ResourceQuestionPickerScope } from 'article-block-editor'
-import { getCurrentProtocol } from 'article-block-editor'
+import { createLifeGuideAttrs, getCurrentProtocol, getLifeGuideLabelDefaults, getUsedComponents, validateLifeGuidePublication, type BusinessComponentId, type ProseMirrorJSON } from 'article-block-editor'
+const guide = createLifeGuideAttrs('interactive_checklist')
+guide.labels = { progress: '已核对 {checked} / {total} 项', reset: '重新核对' }
+const englishReset: string = getLifeGuideLabelDefaults('interactive_checklist').reset
+void englishReset
+guide.data.groups = [{ title: '开始前', items: [{ label: '清点物品', criterion: '逐项记录', exception: '' }] }]
+const guideArticle: ProseMirrorJSON = { type: 'doc', content: [{ type: 'lifeGuide', attrs: guide }] }
+const used: BusinessComponentId[] = getUsedComponents(guideArticle)
+void used.includes('interactive_checklist')
+void validateLifeGuidePublication(guideArticle).valid
 const resource: ResourceQuestionData = { resourceId: 'q', title: '问题', description: '', options: [{ id: 'a', label: '选项' }] }
 const resourceImage: ResourceQuestionImage = { src: '/resource.png', alt: '配图', width: 960, height: 360 }
 const resourceWithImage: ResourceQuestionData = { ...resource, image: resourceImage }

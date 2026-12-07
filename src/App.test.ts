@@ -67,10 +67,14 @@ describe('Demo JSON string rendering entry', () => {
     const { wrapper, api } = await create()
     await render(wrapper, JSON.stringify(doc('当前自定义文档')))
     await wrapper.findAll('.playground-json-actions button').find(button => button.text() === '填入示例')!.trigger('click')
-    expect((wrapper.find('#demo-json-source').element as HTMLTextAreaElement).value).toContain('把复杂内容')
+    const sample = JSON.parse((wrapper.get('#demo-json-source').element as HTMLTextAreaElement).value) as ProseMirrorJSON
+    expect(sample.used_components).toEqual(['articleButton', 'try_it_yourself', 'visual_guide', 'method_comparison', 'our_tests', 'interactive_checklist', 'practical_tips'])
+    expect(sample.content!.filter(node => node.type === 'lifeGuide')).toHaveLength(6)
     expect(api.getJSON()).toEqual(doc('当前自定义文档'))
     await wrapper.findAll('.playground-json-actions button').find(button => button.text() === '填入当前文档')!.trigger('click')
     expect(JSON.parse((wrapper.find('#demo-json-source').element as HTMLTextAreaElement).value)).toEqual(api.getJSON())
+    await wrapper.findAll('.playground-controls button').find(button => button.text() === '加载示例')!.trigger('click')
+    expect(api.getJSON()).toEqual(sample)
   })
 
   it('loads in readonly mode, supports layout extensions and leaves the second instance unchanged', async () => {
@@ -85,7 +89,7 @@ describe('Demo JSON string rendering entry', () => {
     ] }
     await render(wrapper, JSON.stringify(value))
     const editors = wrapper.findAllComponents(ArticleEditor)
-    expect(new Set(wrapper.findAll('.module-grid').map(grid => grid.attributes('id'))).size).toBe(4)
+    expect(new Set(wrapper.findAll('.module-grid').map(grid => grid.attributes('id'))).size).toBe(6)
     expect(editors[0]!.findAll('.media-node[data-image-layout="two-column"]')).toHaveLength(2)
     expect(editors[0]!.find('.article-editor').attributes('contenteditable')).toBe('false')
     expect(editors[1]!.find('.article-editor').text()).toBe('')

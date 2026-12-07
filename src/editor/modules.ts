@@ -1,6 +1,8 @@
 import type { EditorModule, ProseMirrorJSON } from './types'
 import { kindLabels, type AppGameKind } from './app-game-card'
 import { createResourceQuestion } from './resource-question'
+import { createLifeGuideAttrs, lifeGuideLabels, type LifeGuideKind } from './life-guide'
+import { createLifeGuideExample } from './life-guide-examples'
 
 const defaultImage = 'https://placehold.co/1200x675/F1EEE7/3A3A36?text=Article+Image'
 
@@ -11,6 +13,15 @@ function appGameModule(kind: AppGameKind): EditorModule {
     icon: kind, group: 'extension',
     create: () => ({ type: 'appGameCard', attrs: { kind } }),
   }
+}
+
+const guideDescriptions: Record<LifeGuideKind, string> = {
+  try_it_yourself: '根据观察选择下一步',
+  visual_guide: '点选图片标注查看说明',
+  method_comparison: '按相同维度对照方法',
+  our_tests: '记录测试条件、结果与证据',
+  interactive_checklist: '按组核对并查看进度',
+  practical_tips: '展开操作步骤与备选做法',
 }
 
 export const editorModules: EditorModule[] = [
@@ -83,6 +94,11 @@ export const editorModules: EditorModule[] = [
     group: 'basic',
     create: () => tableDocument(),
   },
+  ...(Object.keys(lifeGuideLabels) as LifeGuideKind[]).map((kind): EditorModule => ({
+    type: kind, title: lifeGuideLabels[kind], description: guideDescriptions[kind],
+    icon: kind, group: 'lifeGuide', create: () => ({ type: 'lifeGuide', attrs: createLifeGuideAttrs(kind) }),
+    createExample: () => ({ type: 'lifeGuide', attrs: createLifeGuideExample(kind) }),
+  })),
 ]
 
 function tableDocument(): ProseMirrorJSON {

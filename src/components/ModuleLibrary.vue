@@ -9,17 +9,19 @@ import {
   MousePointerClick,
   Quote,
   Table2,
+  ListChecks, ScanEye, Columns2, FlaskConical, ClipboardCheck, Lightbulb,
 } from '@lucide/vue'
 import { computed, ref, useId, type Component } from 'vue'
 import type { EditorModule, ProseMirrorJSON } from '../editor/types'
 
 const props = defineProps<{ modules: EditorModule[] }>()
 const emit = defineEmits<{ insert: [node: ProseMirrorJSON] }>()
-const expanded = ref({ basic: true, extension: true })
+const expanded = ref({ basic: true, extension: true, lifeGuide: true })
 const groupId = useId()
 const groupDefinitions: { id: EditorModule['group']; title: string }[] = [
   { id: 'basic', title: '基础内容' },
   { id: 'extension', title: '扩展' },
+  { id: 'lifeGuide', title: '生活指南' },
 ]
 const groups = computed(() => groupDefinitions.map(group => ({
   ...group,
@@ -35,6 +37,12 @@ const icons: Record<string, Component> = {
   code: Braces,
   table: Table2,
   question: CircleHelp,
+  try_it_yourself: ClipboardCheck,
+  visual_guide: ScanEye,
+  method_comparison: Columns2,
+  our_tests: FlaskConical,
+  interactive_checklist: ListChecks,
+  practical_tips: Lightbulb,
 }
 
 function startDrag(event: DragEvent, module: EditorModule) {
@@ -66,21 +74,24 @@ function startDrag(event: DragEvent, module: EditorModule) {
         </button>
       </h3>
       <div v-show="expanded[group.id]" :id="`${groupId}-${group.id}`" class="module-grid">
-        <button
-          v-for="module in group.modules"
-          :key="module.type"
-          class="module-card"
-          type="button"
-          draggable="true"
-          @click="emit('insert', module.create())"
-          @dragstart="startDrag($event, module)"
-        >
-          <span class="module-icon"><component :is="icons[module.icon]" :size="20" /></span>
-          <span>
-            <strong>{{ module.title }}</strong>
-            <small>{{ module.description }}</small>
-          </span>
-        </button>
+        <div v-for="module in group.modules" :key="module.type" class="module-entry">
+          <button
+            class="module-card"
+            type="button"
+            draggable="true"
+            @click="emit('insert', module.create())"
+            @dragstart="startDrag($event, module)"
+          >
+            <span class="module-icon"><component :is="icons[module.icon]" :size="20" /></span>
+            <span>
+              <strong>{{ module.title }}</strong>
+              <small>{{ module.description }}</small>
+            </span>
+          </button>
+          <button v-if="module.createExample" class="module-example" type="button"
+            :aria-label="'插入' + module.title + '示例'" :title="'插入' + module.title + '示例'"
+            @click="emit('insert', module.createExample())">示例</button>
+        </div>
       </div>
     </section>
 

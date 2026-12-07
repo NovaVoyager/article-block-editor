@@ -18,6 +18,8 @@ import { normalizeFontSize } from '../editor/font-size'
 import { normalizeImageLayout } from '../editor/image-layout'
 import ImageFilePicker from './ImageFilePicker.vue'
 import ResourceQuestionSettings from './ResourceQuestionSettings.vue'
+import LifeGuideSettings from './LifeGuideSettings.vue'
+import { lifeGuideLabels, type LifeGuideAttrs } from '../editor/life-guide'
 import type { ParagraphTarget, ResourceQuestionAttrs } from '../editor/resource-question'
 
 const props = defineProps<{
@@ -65,6 +67,12 @@ const names: Record<string, string> = {
 
 const type = computed(() => props.selected?.node.type.name ?? '')
 const attrs = computed<Record<string, unknown>>(() => props.selected?.node.attrs ?? {})
+const guide = computed(() => attrs.value as unknown as LifeGuideAttrs)
+const selectedName = computed(() => {
+  if (type.value === 'lifeGuide') return lifeGuideLabels[guide.value.kind]
+  if (type.value === 'appGameCard') return kindLabels[card.value.kind] + '卡片'
+  return names[type.value] || type.value
+})
 const card = computed(() => attrs.value as unknown as AppGameCardAttrs)
 const cardLabelTitles = { rating: '评分标签', version: '版本标签', developer: '开发者标签' }
 const inheritedCardLabels = computed(() => resolveAppGameCardLabels(props.appGameCardLabels))
@@ -151,9 +159,9 @@ function setButtonStyle(event: Event) {
       <div class="selected-summary">
         <div>
           <small>当前模块</small>
-          <strong>{{ type === 'appGameCard' ? kindLabels[card.kind] + '卡片' : names[type] || type }}</strong>
+          <strong>{{ selectedName }}</strong>
         </div>
-        <code>{{ type }}</code>
+        <code>{{ type === 'lifeGuide' ? guide.kind : type }}</code>
       </div>
 
       <section v-if="table" class="property-section table-structure">
@@ -303,6 +311,8 @@ function setButtonStyle(event: Event) {
         <p class="image-upload-help">留空时使用所选{{ kindLabels[card.kind] }}的第一张 banner 图。</p>
       </section>
 
+      <LifeGuideSettings v-if="type === 'lifeGuide'" :key="selected?.pos" :guide="guide" :readonly="readonly"
+        :can-upload="canUpload" :uploading="uploading" @patch="emit('patch', $event)" @upload="emit('uploadImage', $event)" />
       <ResourceQuestionSettings v-if="type === 'resourceQuestion'" :question="attrs as unknown as ResourceQuestionAttrs" :targets="paragraphTargets ?? []" :readonly="readonly"
         :can-upload="canUpload" :uploading="uploading" @upload="emit('uploadQuestionImage', $event)"
         @choose="emit('chooseResource')" @bind="(optionId, pos) => emit('bindOption', optionId, pos)" @navigate="emit('navigateAnchor', $event)" @patch="emit('patch', $event)" />

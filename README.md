@@ -1,6 +1,6 @@
 # Article Studio / article-block-editor
 
-可发布到 npm 的 Vue 3 组件包，基于 Tiptap 3 / ProseMirror。包含模块库、富文本工具栏、拖放画布、属性面板和 JSON 导入导出；使用 Article Content Protocol v1 + 文本颜色 / 正文字号 / 图片排版 / 资源问题及段落锚点扩展。
+基于 Tiptap 3 / ProseMirror 的 Vue 3 富文本编辑器，提供模块库、拖放画布、属性面板和 JSON 导入导出。文章使用 Article Content Protocol v1 及其扩展，可嵌入资源问题、应用与游戏卡片，以及六种生活指南交互模块。
 
 ## 资源问题模块
 
@@ -143,6 +143,89 @@ defineProps<{ article: ProseMirrorJSON }>()
 ```
 
 同样可以用 `.app-game-banner` 调整横向展示图，用 `.app-game-details` 调整评分、版本和开发者区域，用 `.app-game-link` 调整配置了跳转地址后的详情链接。
+
+## 生活指南交互模块
+
+在左侧 **内容模块 → 生活指南** 点击模块或拖到画布。选中模块后，在右侧属性面板填写标题、导语和该类型的内容。每个模块可单独添加证据来源，记录机构、资料名称、链接或附件引用，以及它支持的判断。点击工具栏的 **预览** 可体验读者交互。
+
+要查看填好内容的卡片，点击模块名称旁的 **示例**，再点 **预览**。每次插入的示例都可以独立编辑。演示页顶部的 **加载示例** 会一次载入六种生活指南示例，**JSON 字符串渲染 → 填入示例** 可查看同一份文章数据。
+
+| 编辑器入口 | `attrs.kind` / `used_components` 标识 | 编辑内容和读者交互 |
+| --- | --- | --- |
+| 引导自查 | `try_it_yourself` | 配置问题、观察选项、适用条件、下一步、停止条件和不确定时的提示。读者选择现象后核对条件，可以返回重选。 |
+| 标注图解 | `visual_guide` | 填写图片地址，或通过宿主的 `uploadImage` 上传。选择照片或示意图，填写替代文本和署名授权。点图添加标注，位置用 0–100 的百分比保存。读者可从图上或文字列表选择同一标注。 |
+| 方法对照 | `method_comparison` | 添加比较维度、方法、逐项说明和选择建议。读者切换维度后可以对照各方法在同一条件下的表现。 |
+| 编辑部实测 | `our_tests` | 填写基线、变量、测试条件、重复次数或不适用原因、实际结果和局限，附原始记录与实拍图。读者可展开查看测试过程和证据。 |
+| 交互核对清单 | `interactive_checklist` | 按组录入核对项、完成判据、例外和停止条件。读者可以勾选、取消或重置，页面显示已核对项数，停止条件始终可见。 |
+| 实用技巧 | `practical_tips` | 填写具体动作、适用条件、限制、步骤和备选做法。读者先看到动作和限制，再按需展开细节。 |
+
+### 配置读者看到的文案
+
+六种模块的类型名称、按钮、提示和字段标签默认显示英文。选中画布上的模块，在右侧属性面板展开 **显示文案**。每个输入框都会提示对应的英文默认值。可以单独修改某一项，清空后恢复英文。设置只作用于当前模块，随文章一起保存，并在预览和只读页面生效。
+
+以引导自查为例，「门边台面」这类选项文字填在 **观察选项 → 观察到的现象**，属于文章内容。结果前面的标签（如 `Next step`）和「返回重选」按钮的文字则在 **显示文案** 里设置。标题、问题、选项和步骤按作者录入的语言展示。
+
+程序生成文章时，把需要覆盖的文案写入该节点的 `attrs.labels`。历史文章缺少该字段时也使用英文默认值。
+
+```ts
+import { createLifeGuideAttrs, getLifeGuideLabelDefaults } from '@nova_voyager/article-block-editor'
+
+const selfCheck = createLifeGuideAttrs('try_it_yourself')
+selfCheck.labels = { nextStep: '下一步', restartButton: '返回重选' }
+
+const checklist = createLifeGuideAttrs('interactive_checklist')
+checklist.labels = { progress: '已核对 {checked} / {total} 项', reset: '重新核对' }
+
+// 查询某种模块支持的全部文案键和英文默认值
+const tipLabels = getLifeGuideLabelDefaults('practical_tips')
+```
+
+清单进度中的 `{checked}` 和 `{total}` 分别代表已勾选项数和总数。观察选项的缺省名称支持 `{index}`，图解标注的辅助阅读文本支持 `{index}` 和 `{label}`。占位符可按目标语言调整顺序。
+
+### 从文章 JSON 渲染
+
+六种模块共用 `lifeGuide` 块节点。每个节点的 `attrs` 含 `kind`、`title`、`intro`、`sources` 和该类型专属的 `data`。只读页面可以直接使用 `ArticleEditor`；勾选、重选、展开等阅读操作只影响当前实例。自行实现渲染器时，按 `attrs.kind` 分派组件，按根字段 `used_components` 判断当前文章需要加载哪些组件。
+
+程序生成文章时，可用 `createLifeGuideAttrs(kind)` 创建该类型的初始字段。`LifeGuideData['visual_guide']` 等公开类型给出每种模块的完整数据结构，工具栏的「下载协议」包含对应的 JSON Schema。比如正文依次插入引导自查、标注图解、引导自查，导出的清单就是 `["try_it_yourself", "visual_guide"]`。
+
+```vue
+<script setup lang="ts">
+import { ArticleEditor, createLifeGuideAttrs, type ProseMirrorJSON } from '@nova_voyager/article-block-editor'
+import '@nova_voyager/article-block-editor/style.css'
+
+const guide = createLifeGuideAttrs('interactive_checklist')
+guide.title = '整理前的准备'
+guide.data.groups = [{
+  title: '开始前',
+  items: [{ label: '清点物品', criterion: '每件物品都已列入清单', exception: '' }],
+}]
+
+const article: ProseMirrorJSON = {
+  type: 'doc',
+  used_components: ['interactive_checklist'],
+  content: [{ type: 'lifeGuide', attrs: guide }],
+}
+</script>
+
+<template>
+  <ArticleEditor :model-value="article" readonly
+    :show-library="false" :show-inspector="false" :show-toolbar="false" />
+</template>
+```
+
+### 保存实测草稿和校验发布
+
+编辑器的「保存」允许保存尚未完成的实测方案。预览和只读页面会隐藏缺少必填材料或未经编辑核实的实测模块。在业务端的发布处理函数中调用 `validateLifeGuidePublication(article)`，通过后再提交发布。此函数检查文章结构及各实测模块的材料完整性；记录与照片的真实性需要编辑核实并在属性面板确认。
+
+```ts
+import { validateLifeGuidePublication, type ProseMirrorJSON } from '@nova_voyager/article-block-editor'
+
+async function publish(article: ProseMirrorJSON) {
+  const { valid, errors } = validateLifeGuidePublication(article)
+  if (!valid) throw new Error(errors.join('\n'))
+  await publishArticle(article) // 业务端自己的发布接口
+}
+```
 
 ## 本地开发 / 测试入口
 
@@ -355,6 +438,7 @@ Vue 是 peer dependency，不打进包；Tiptap/ProseMirror 等运行时依赖�
 | `resourceQuestion` | 资源问题 | `resourceQuestion` |
 | `app` | 应用卡片 | `appGameCard`，`attrs.kind` 为 `app` |
 | `game` | 游戏卡片 | `appGameCard`，`attrs.kind` 为 `game` |
+| `try_it_yourself`、`visual_guide`、`method_comparison`、`our_tests`、`interactive_checklist`、`practical_tips` | 生活指南六种交互 | `lifeGuide`，每种交互采用自身的 `attrs.kind` |
 
 例如，下面的文章有三张卡片，渲染端可以从 `used_components` 直接判断要加载哪两类组件。
 

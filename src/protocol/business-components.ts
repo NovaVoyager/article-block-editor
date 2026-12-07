@@ -1,10 +1,14 @@
 import type { ProseMirrorJSON } from '../editor/types'
+import { lifeGuideLabels, type LifeGuideKind } from '../editor/life-guide'
+
+const guideKinds = Object.keys(lifeGuideLabels) as LifeGuideKind[]
 
 export const businessComponents = [
   { id: 'articleButton', nodeType: 'articleButton' },
   { id: 'resourceQuestion', nodeType: 'resourceQuestion' },
   { id: 'app', nodeType: 'appGameCard', kind: 'app' },
   { id: 'game', nodeType: 'appGameCard', kind: 'game' },
+  ...guideKinds.map(kind => ({ id: kind, nodeType: 'lifeGuide', kind }) as const),
 ] as const
 
 export type BusinessComponentId = typeof businessComponents[number]['id']

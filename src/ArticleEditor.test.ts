@@ -154,14 +154,113 @@ describe('ArticleEditor public component contract', () => {
 
   it('groups basic modules separately from the extension article button', async () => {
     const { wrapper } = await create()
-    expect(wrapper.findAll('.module-group-toggle').map(toggle => toggle.text())).toEqual(['基础内容', '扩展'])
+    expect(wrapper.findAll('.module-group-toggle').map(toggle => toggle.text())).toEqual(['基础内容', '扩展', '生活指南'])
     expect(wrapper.findAll('[data-module-group="basic"] .module-card strong').map(label => label.text())).toEqual(['图片', '引用', '代码块', '表格'])
     expect(wrapper.findAll('[data-module-group="extension"] .module-card strong').map(label => label.text())).toEqual(['文章按钮', '资源问题', '应用卡片', '游戏卡片'])
-    expect(wrapper.findAll('.module-card')).toHaveLength(8)
+    expect(wrapper.findAll('[data-module-group="lifeGuide"] .module-card strong').map(label => label.text())).toEqual(['引导自查', '标注图解', '方法对照', '编辑部实测', '交互核对清单', '实用技巧'])
+    expect(wrapper.findAll('.module-card')).toHaveLength(14)
     expect(wrapper.findAll('select[aria-label="块类型"] option').map(option => option.text())).toEqual(['正文', '标题 1', '标题 2', '标题 3', '标题 4', '标题 5', '标题 6'])
     for (const title of ['有序列表', '无序列表', '分割线']) {
       expect(wrapper.find(`.format-bar button[title="${title}"]`).exists()).toBe(true)
     }
+  })
+
+  it('inserts the six guides as separate editable blocks and exports the original English IDs once', async () => {
+    const { wrapper, api } = await create()
+    const ids = ['try_it_yourself', 'visual_guide', 'method_comparison', 'our_tests', 'interactive_checklist', 'practical_tips']
+    const buttons = wrapper.findAll('[data-module-group="lifeGuide"] .module-card')
+    for (const [index, button] of buttons.entries()) {
+      await button.trigger('click')
+      expect(wrapper.get('.selected-summary code').text()).toBe(ids[index])
+    }
+    await buttons[0]!.trigger('click')
+    await wrapper.get('.guide-settings input[type="text"]').setValue('观察衣物标签')
+    expect(api.getJSON().used_components).toEqual(ids)
+    const blocks = api.getJSON().content!.filter(node => node.type === 'lifeGuide')
+    expect(blocks.map(node => node.attrs?.kind)).toEqual([...ids, ids[0]])
+    expect(blocks[0]?.attrs?.title).toBe('')
+    expect(blocks[6]?.attrs?.title).toBe('观察衣物标签')
+    await wrapper.find('button.action-button.primary').trigger('click')
+    expect(wrapper.emitted('save')?.at(-1)?.[0]).toEqual(api.getJSON())
+    const reader = await create({ modelValue: api.getJSON(), readonly: true })
+    expect(reader.api.getJSON()).toEqual(api.getJSON())
+    expect(reader.wrapper.get('.article-editor').text()).toContain('观察衣物标签')
+  })
+
+  it('inserts independent populated examples from the library and renders all six interactions', async () => {
+    const { wrapper, api } = await create()
+    const samples = wrapper.findAll('[data-module-group="lifeGuide"] .module-example')
+    expect(samples).toHaveLength(6)
+    for (const button of samples) await button.trigger('click')
+    const firstTitle = api.getJSON().content!.find(node => node.type === 'lifeGuide')!.attrs?.title
+    await samples[0]!.trigger('click')
+    await wrapper.get('.guide-settings input[type="text"]').setValue('Another example')
+    const saved = api.getJSON()
+    const guides = saved.content!.filter(node => node.type === 'lifeGuide')
+    expect(guides[0]?.attrs?.title).toBe(firstTitle)
+    expect(guides.at(-1)?.attrs?.title).toBe('Another example')
+    const { wrapper: reader } = await create({ modelValue: saved, readonly: true })
+    const card = (kind: string) => reader.get(`.article-editor .life-guide[data-guide-kind="${kind}"]`)
+    expect(card('try_it_yourself').findAll('[data-guide-action="observe"]').length).toBeGreaterThan(1)
+    expect(card('visual_guide').findAll('button.guide-pin').length).toBeGreaterThan(1)
+    expect(card('method_comparison').findAll('tbody tr').length).toBeGreaterThan(1)
+    expect(card('our_tests').isVisible()).toBe(true)
+    expect(card('our_tests').find('details img').exists()).toBe(true)
+    expect(card('interactive_checklist').findAll('input[type="checkbox"]').length).toBeGreaterThan(1)
+    expect(card('practical_tips').find('details summary').text()).toBe('Steps and alternatives')
+    expect(saved.used_components).toEqual(['try_it_yourself', 'visual_guide', 'method_comparison', 'our_tests', 'interactive_checklist', 'practical_tips'])
+  })
+
+  it('applies reader wording per guide through the inspector, save and readonly rendering', async () => {
+    const { wrapper, api } = await create()
+    const insert = wrapper.get('[data-module-group="lifeGuide"] .module-card')
+    await insert.trigger('click')
+    await insert.trigger('click')
+    await wrapper.get('.guide-copy-settings summary').trigger('click')
+    const input = wrapper.get('.guide-copy-settings input[name="uncertainButton"]')
+    const fallback = input.attributes('placeholder')
+    expect(fallback).toMatch(/[A-Za-z]/)
+    await input.setValue('我的情况不在这里')
+    const guides = () => api.getJSON().content!.filter(node => node.type === 'lifeGuide')
+    expect(guides()[0]?.attrs).not.toHaveProperty('labels')
+    expect(guides()[1]?.attrs?.labels).toEqual({ uncertainButton: '我的情况不在这里' })
+    await wrapper.get('button.action-button.primary').trigger('click')
+    const saved = wrapper.emitted('save')!.at(-1)![0] as ProseMirrorJSON
+    const reader = await create({ modelValue: saved, readonly: true })
+    const buttons = reader.wrapper.findAll('[data-guide-step="choice"] [data-guide-action="uncertain"]')
+    expect(buttons.map(button => button.text())).toEqual([fallback, '我的情况不在这里'])
+    expect(reader.api.getJSON()).toEqual(saved)
+    await input.setValue('')
+    expect(guides()[1]?.attrs).not.toHaveProperty('labels')
+    await wrapper.get('button[title="撤销"]').trigger('click')
+    expect(guides()[1]?.attrs?.labels).toEqual({ uncertainButton: '我的情况不在这里' })
+  })
+
+  it('preserves other visual guide edits during upload and cancels an upload superseded by a manual image', async () => {
+    let finish!: (src: string) => void
+    let signal!: AbortSignal
+    const { wrapper, api } = await create({
+      uploadImage: (_file, context) => {
+        signal = context.signal
+        return new Promise<string>(resolve => { finish = resolve })
+      },
+    })
+    await wrapper.findAll('[data-module-group="lifeGuide"] .module-card')[1]!.trigger('click')
+    const picker = wrapper.get('input[aria-label="上传图解图片文件"]')
+    Object.defineProperty(picker.element, 'files', { value: [new File(['photo'], 'guide.png', { type: 'image/png' })] })
+    await picker.trigger('change')
+    const field = (label: string) => wrapper.findAll('.guide-settings label').find(item => item.text() === label)!.get('input')
+    await field('图片替代文本').setValue('可见标签的位置')
+    finish('/first.png')
+    await settle()
+    const image = () => api.getJSON().content!.find(node => node.type === 'lifeGuide')?.attrs?.data
+    expect(image()).toMatchObject({ image: { src: '/first.png', alt: '可见标签的位置' } })
+    await picker.trigger('change')
+    await field('图解图片地址').setValue('/manual.png')
+    expect(signal.aborted).toBe(true)
+    finish('/late.png')
+    await settle()
+    expect(image()).toMatchObject({ image: { src: '/manual.png' } })
   })
 
   it('collapses each group independently without changing content or other instances', async () => {
@@ -174,7 +273,7 @@ describe('ArticleEditor public component contract', () => {
     const extensionGrid = extension.find('.module-grid')
     const before = first.api.getJSON()
     const grids = first.wrapper.findAll('.module-grid')
-    expect(new Set(grids.map(item => item.attributes('id'))).size).toBe(2)
+    expect(new Set(grids.map(item => item.attributes('id'))).size).toBe(3)
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(toggle.attributes('aria-controls')).toBe(grid.attributes('id'))
     await toggle.trigger('click')

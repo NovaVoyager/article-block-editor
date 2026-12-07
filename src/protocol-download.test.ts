@@ -70,6 +70,8 @@ describe('Current protocol download', () => {
     expect(protocol.businessComponents).toEqual([
       { id: 'articleButton', nodeType: 'articleButton' }, { id: 'resourceQuestion', nodeType: 'resourceQuestion' },
       { id: 'app', nodeType: 'appGameCard', kind: 'app' }, { id: 'game', nodeType: 'appGameCard', kind: 'game' },
+      ...['try_it_yourself', 'visual_guide', 'method_comparison', 'our_tests', 'interactive_checklist', 'practical_tips']
+        .map(kind => ({ id: kind, nodeType: 'lifeGuide', kind })),
     ])
     protocol.documentSchema.definitions.paragraph.properties.attrs.properties.fontSize.maximum = 10
     protocol.nodes[0]!.description = 'mutated'

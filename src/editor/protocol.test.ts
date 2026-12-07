@@ -5,12 +5,79 @@ import { history, undo, redo } from '@tiptap/pm/history'
 import { createProtocolExtensions } from './extensions'
 import { editorModules, initialDocument } from './modules'
 import { getUsedComponents } from '../protocol/business-components'
-import { toProtocolJSON, validateProtocolDocument, validateProtocolV1Document } from './protocol'
+import { createLifeGuideAttrs, type LifeGuideKind } from './life-guide'
+import { formatLifeGuideLabel, getLifeGuideLabelDefaults, resolveLifeGuideLabels } from './life-guide-copy'
+import { toProtocolJSON, validateLifeGuidePublication, validateProtocolDocument, validateProtocolV1Document } from './protocol'
 import { normalizeColor } from './text-formatting'
 import { normalizeFontSize } from './font-size'
 import type { ProseMirrorJSON } from './types'
 
 describe('Article Content Protocol v1 adapter', () => {
+  it('exports the six exact life guide IDs in reading order with detached authored content', () => {
+    const kinds: LifeGuideKind[] = ['try_it_yourself', 'visual_guide', 'method_comparison', 'our_tests', 'interactive_checklist', 'practical_tips']
+    const nodes = kinds.map(kind => ({ type: 'lifeGuide', attrs: createLifeGuideAttrs(kind) }))
+    const value = { type: 'doc', content: [{ type: 'blockquote', content: nodes }, ...nodes] }
+    expect(validateProtocolDocument(value)).toEqual({ valid: true, errors: [] })
+    const saved = toProtocolJSON(value)
+    expect(saved.used_components).toEqual(kinds)
+    expect(saved.content).toEqual(value.content)
+    nodes[0]!.attrs.sources.push({ publisher: 'new', title: '', reference: '', supports: '' })
+    expect(saved.content![0]!.content![0]!.attrs!.sources).toEqual([])
+    expect(validateProtocolV1Document(value).valid).toBe(false)
+  })
+
+  it('validates authored fields for the selected life guide kind and omits reader state', () => {
+    const attrs = createLifeGuideAttrs('visual_guide')
+    const doc = (overrides: object) => ({ type: 'doc', content: [{ type: 'lifeGuide', attrs: { ...attrs, ...overrides } }] })
+    expect(validateProtocolDocument(doc({ kind: 'unsupported' })).valid).toBe(false)
+    expect(validateProtocolDocument(doc({ data: createLifeGuideAttrs('try_it_yourself').data })).valid).toBe(false)
+    expect(validateProtocolDocument(doc({ selected: 1 })).valid).toBe(false)
+    expect(toProtocolJSON(doc({ selected: 1 })).content![0]!.attrs).toEqual(attrs)
+    const point = { label: 'point', detail: 'observe', limit: '', x: 15, y: 30 }
+    attrs.data.points.push(point)
+    expect(validateProtocolDocument(doc({})).valid).toBe(true)
+    point.y = 101
+    expect(validateProtocolDocument(doc({})).valid).toBe(false)
+  })
+
+  it('keeps life guide display labels optional, sparse and specific to the kind', () => {
+    const attrs = createLifeGuideAttrs('practical_tips')
+    const doc = (extra: object) => ({ type: 'doc', content: [{ type: 'lifeGuide', attrs: { ...attrs, ...extra } }] })
+    expect(validateProtocolDocument(doc({})).valid).toBe(true)
+    const custom = { labels: { details: '  操作说明  ', steps: '   ' } }
+    expect(validateProtocolDocument(doc(custom)).valid).toBe(true)
+    expect(toProtocolJSON(doc(custom)).content![0]!.attrs).toEqual({ ...attrs, labels: { details: '操作说明' } })
+    expect(toProtocolJSON(doc({ labels: { steps: ' ' } })).content![0]!.attrs).toEqual(attrs)
+    for (const labels of [null, [], { details: 42 }, { progress: 'foreign key' }, { unknown: '' }]) {
+      expect(validateProtocolDocument(doc({ labels })).valid).toBe(false)
+    }
+    const labels = resolveLifeGuideLabels(attrs.kind, custom.labels)
+    expect(labels).toMatchObject({ details: '操作说明', steps: 'Steps', componentName: 'Practical Tips' })
+    expect(getLifeGuideLabelDefaults(attrs.kind).details).toBe('Steps and alternatives')
+  })
+
+  it('formats dynamic labels in the order chosen by the author and preserves literal text', () => {
+    expect(formatLifeGuideLabel('共 {total} 项，已核对 {checked} 项', { checked: 0, total: 3 })).toBe('共 3 项，已核对 0 项')
+    expect(formatLifeGuideLabel('{label} · {index} {other}', { label: '$& {index}', index: 2 })).toBe('$& {index} · 2 {other}')
+  })
+
+  it('saves an incomplete test as a draft and checks its evidence separately for publication', () => {
+    const attrs = createLifeGuideAttrs('our_tests')
+    const doc = { type: 'doc', content: [{ type: 'blockquote', content: [{ type: 'lifeGuide', attrs }] }] }
+    expect(validateProtocolDocument(doc).valid).toBe(true)
+    expect(validateLifeGuidePublication(doc).errors[0]).toContain('/content/0/content/0')
+    Object.assign(attrs.data, {
+      baseline: '原布局', variable: '布局', conditions: '同批衣物', repetitions: '2', result: '观察记录',
+      limits: '仅本次布局', records: [{ label: '逐次记录', url: '/record.csv' }], photos: [{ alt: '实拍', src: '/photo.jpg' }], verified: true,
+    })
+    expect(validateLifeGuidePublication(doc).valid).toBe(true)
+    attrs.data.records[0]!.url = 'javascript:void(0)'
+    expect(validateLifeGuidePublication(doc).valid).toBe(false)
+    attrs.data.records[0]!.url = '/records'
+    attrs.data.photos[0]!.src = 'data:image/svg+xml,sample'
+    expect(validateLifeGuidePublication(doc).valid).toBe(false)
+  })
+
   it('keeps the starter document strictly valid', () => {
     const document = toProtocolJSON(initialDocument)
     expect(validateProtocolDocument(document)).toEqual({ valid: true, errors: [] })

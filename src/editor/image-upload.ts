@@ -1,5 +1,7 @@
 import type { Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
+import type { Node } from '@tiptap/pm/model'
+import type { LifeGuideData } from './life-guide'
 import { closeHistory } from '@tiptap/pm/history'
 import type { ImageUploadHandler, ImageUploadResult } from './public-types'
 import { validateProtocolDocument } from './protocol'
@@ -13,8 +15,12 @@ export function isFileDrag(event: DragEvent) {
   return Array.from(event.dataTransfer?.types ?? []).includes('Files') || Boolean(event.dataTransfer?.files?.length)
 }
 
-type Target = { kind: 'insert' | 'replace' | 'appGameCard'; pos: number } | { kind: 'resourceQuestion'; questionId: string }
+type Target = { kind: 'insert' | 'replace' | 'appGameCard' | 'visualGuide'; pos: number } | { kind: 'resourceQuestion'; questionId: string }
 type Job = Target & { file: File; controller: AbortController; imageBefore?: string }
+
+function visualGuideData(node: Node | null): LifeGuideData['visual_guide'] | undefined {
+  if (node?.type.name === 'lifeGuide' && node.attrs.kind === 'visual_guide') return node.attrs.data
+}
 
 export function imageFileError(file: File, maximum: number): string | null {
   if (!IMAGE_MIME_TYPES.includes(file.type.toLowerCase())) return '仅支持 PNG、JPEG、WebP、GIF、AVIF、BMP 图片'
@@ -82,6 +88,13 @@ export function createImageUploadManager(editor: Editor, options: {
         continue
       }
       const mapped = transaction.mapping.mapResult(job.pos, 1)
+      if (job.kind === 'visualGuide') {
+        const after = visualGuideData(transaction.doc.nodeAt(mapped.pos))
+        if (mapped.deleted || !after || after.image.src !== job.imageBefore) {
+          cancel(job)
+          continue
+        }
+      }
       if (job.kind === 'appGameCard') {
         const before = transaction.before.nodeAt(job.pos)
         const after = transaction.doc.nodeAt(mapped.pos)
@@ -119,17 +132,21 @@ export function createImageUploadManager(editor: Editor, options: {
         if (!question) { options.onError('资源问题已不存在，请重新选择', file); continue }
         cancelQuestion(target.questionId)
       }
-      if (target.kind === 'appGameCard') {
-        if (editor.state.doc.nodeAt(target.pos)?.type.name !== 'appGameCard') {
-          options.onError('卡片已不存在，请重新选择', file)
+      let imageBefore: string | undefined
+      if (target.kind === 'appGameCard' || target.kind === 'visualGuide') {
+        const node = editor.state.doc.nodeAt(target.pos)
+        const guide = visualGuideData(node)
+        if (target.kind === 'appGameCard' ? node?.type.name !== 'appGameCard' : !guide) {
+          options.onError('图片所在模块已不存在，请重新选择', file)
           continue
         }
+        imageBefore = guide?.image.src
         for (const previous of jobs) {
-          if (previous.kind === 'appGameCard' && previous.pos === target.pos) cancel(previous)
+          if (previous.kind === target.kind && previous.pos === target.pos) cancel(previous)
         }
       }
       const job: Job = { ...target, file, controller: new AbortController(),
-        ...(question && { imageBefore: JSON.stringify(question.node.attrs.image ?? null) }),
+        imageBefore: question ? JSON.stringify(question.node.attrs.image ?? null) : imageBefore,
       }
       jobs.add(job)
       batch.push(job)
@@ -154,6 +171,12 @@ export function createImageUploadManager(editor: Editor, options: {
         if (job.kind === 'appGameCard') {
           if (node?.type.name !== 'appGameCard') throw new Error('卡片已不存在，请重新上传')
           transaction.setNodeMarkup(pos, undefined, { ...node.attrs, displayImage: attrs.src })
+        } else if (job.kind === 'visualGuide') {
+          const data = visualGuideData(node)
+          if (!data) throw new Error('图解已不存在，请重新上传')
+          transaction.setNodeAttribute(pos, 'data', {
+            ...data, image: { ...data.image, src: attrs.src, alt: data.image.alt || attrs.alt },
+          })
         } else if (job.kind === 'resourceQuestion' && node && image) {
           transaction.setNodeMarkup(pos, undefined, { ...node.attrs, image })
         } else if (job.kind === 'replace' && node) {
