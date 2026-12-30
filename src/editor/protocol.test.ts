@@ -171,6 +171,16 @@ describe('Article Content Protocol v1 adapter', () => {
     expect(validateProtocolDocument(protocolDocument).valid).toBe(true)
   })
 
+  it('accepts optional article button language strings only in the extended protocol', () => {
+    const button = (language: unknown) => ({ type: 'doc', content: [
+      { type: 'articleButton', attrs: { style: 'link', text: 'Details', language } },
+    ] })
+    expect(validateProtocolDocument(button('zh-Hant')).valid).toBe(true)
+    expect(validateProtocolV1Document(button('zh-Hant')).valid).toBe(false)
+    expect(validateProtocolDocument(button(42)).valid).toBe(false)
+    expect(toProtocolJSON(button('zh-Hant')).content).toEqual(button('zh-Hant').content)
+  })
+
   it('rejects a non-link article button without a business id', () => {
     const document: ProseMirrorJSON = {
       type: 'doc',

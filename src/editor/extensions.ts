@@ -86,29 +86,32 @@ const ProtocolArticleButton = Node.create({
 
   addAttributes() {
     return {
-      id: { default: null },
-      title: { default: null },
-      text: { default: '文章操作' },
-      style: { default: 'button' },
-      href: { default: null },
+      id: { default: null, parseHTML: element => element.getAttribute('data-article-button-id') ?? element.getAttribute('id') },
+      title: { default: null, parseHTML: element => element.getAttribute('title') },
+      text: { default: '文章操作', parseHTML: element => element.getAttribute('text') || element.textContent || null },
+      language: { default: null, parseHTML: element => element.getAttribute('lang') },
+      style: { default: 'button', parseHTML: element => element.getAttribute('data-article-button-style') },
+      href: { default: null, parseHTML: element => element.getAttribute('href') },
     }
   },
 
   parseHTML() {
     return [
-      { tag: '[data-article-button-style]' },
+      // A link-style button must be parsed as a block before the generic a[href] mark.
+      { tag: '[data-article-button-style]', priority: 60 },
       { tag: 'button[data-article-button-id]' },
     ]
   },
 
   renderHTML({ node }) {
-    const { id, title, text, style, href } = node.attrs
+    const { id, title, text, style, href, language } = node.attrs
     const tag = style === 'link' ? 'a' : 'button'
     const attributes: Record<string, string> = {
       'data-article-button-style': style,
     }
     if (id) attributes['data-article-button-id'] = id
     if (title) attributes.title = title
+    if (language) attributes.lang = language
     if (tag === 'a' && href) attributes.href = href
     return [tag, attributes, text]
   },

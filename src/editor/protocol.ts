@@ -183,6 +183,7 @@ function sanitizeButtonAttrs(attrs: Record<string, unknown> = {}) {
   }
   addOptionalString(result, 'title', attrs.title)
   addOptionalString(result, 'id', attrs.id)
+  addOptionalString(result, 'language', attrs.language)
   if (style === 'link') addOptionalString(result, 'href', attrs.href)
   return result
 }

@@ -17,6 +17,19 @@
 
 “下载协议”现已包含资源问题节点和正文/标题锚点；也可通过 `getCurrentProtocol()` 获取。除结构 Schema 外，还需检查文档内的身份唯一性，具体规则已写入下载文件的 `resourceQuestionRules`。本次新增公开 API：`editorRef.value?.scrollToAnchor(anchorId): boolean`，以及错误来源 `resourceQuestion`。
 
+## 文章按钮语言
+
+选中「文章按钮」，在右侧 **操作设置 → 语言** 输入语言标识，例如 `en` 或 `zh-CN`。文字、按钮和超链接三种样式都支持可选的字符串字段 `attrs.language`。清空后导出时省略该字段，旧文章可直接加载。
+
+```json
+{
+  "type": "articleButton",
+  "attrs": { "id": "learn-more", "text": "Learn more", "style": "button", "language": "en" }
+}
+```
+
+渲染时，`language` 对应 HTML 的 `lang` 属性。按钮显示的文字由 `attrs.text` 提供。
+
 ## 应用和游戏卡片
 
 从“扩展”插入“应用卡片”或“游戏卡片”，点击卡片中的选择按钮。两者共用 `appGameCard` 节点。接入方通过 `app-game-picker` 插槽按 `kind`（`app` 或 `game`）查询自己的数据源，选择后调用 `select`。编辑器会把所选条目保存到文章 JSON，预览时直接读取快照。

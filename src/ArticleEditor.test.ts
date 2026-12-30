@@ -6,7 +6,7 @@ import ArticleEditor from './ArticleEditor.vue'
 import type { ArticleEditorExpose, ArticleEditorProps } from './editor/public-types'
 import type { ProseMirrorJSON } from './editor/types'
 import { createEmptyDocument } from './editor/document'
-import { getSchema } from '@tiptap/core'
+import { getSchema, type Editor } from '@tiptap/core'
 import { DOMParser, DOMSerializer } from '@tiptap/pm/model'
 import { createProtocolExtensions } from './editor/extensions'
 import { validateProtocolV1Document } from './editor/protocol'
@@ -296,6 +296,40 @@ describe('ArticleEditor public component contract', () => {
     expect(extensionGrid.isVisible()).toBe(true)
     await first.wrapper.findAll('.module-card').find(button => button.find('strong').text() === '引用')!.trigger('click')
     expect(JSON.stringify(first.api.getJSON())).toContain('输入引用内容')
+  })
+
+  it('sets and clears an optional article button language in the inspector', async () => {
+    const attrs = { id: 'details', style: 'button', text: '了解更多' }
+    const { wrapper, api } = await create({ modelValue: { type: 'doc', content: [{ type: 'articleButton', attrs }] } })
+    const editor = (wrapper.get('.article-editor').element as HTMLElement & { editor: Editor }).editor
+    editor.commands.setNodeSelection(0)
+    await nextTick()
+    const language = () => wrapper.findAll('.inspector-panel label').find(label => label.text() === '语言')!.get('input')
+    expect(wrapper.get('.article-action').attributes('lang')).toBeUndefined()
+    await language().setValue('zh-CN')
+    expect(api.getJSON().content?.[0]?.attrs).toEqual({ ...attrs, language: 'zh-CN' })
+    expect(wrapper.get('.article-action').attributes('lang')).toBe('zh-CN')
+    await wrapper.get('button.action-button.primary').trigger('click')
+    const saved = wrapper.emitted('save')![0]![0] as ProseMirrorJSON
+    const reader = await create({ modelValue: saved, readonly: true })
+    expect(reader.wrapper.get('.article-action').attributes('lang')).toBe('zh-CN')
+    expect(reader.api.getJSON().used_components).toEqual(['articleButton'])
+    editor.commands.setNodeSelection(0)
+    await nextTick()
+    await language().setValue('')
+    expect(api.getJSON().content?.[0]?.attrs).toEqual(attrs)
+    expect(wrapper.get('.article-action').attributes('lang')).toBeUndefined()
+  })
+
+  it.each(['text', 'button', 'link'])('round-trips language and action attributes in %s button HTML', style => {
+    const schema = getSchema(createProtocolExtensions())
+    const attrs = { id: 'details', style, title: 'Details', text: 'Learn more', language: 'en-GB',
+      ...(style === 'link' && { href: '/details' }) }
+    const node = schema.nodeFromJSON({ type: 'articleButton', attrs })
+    const container = document.createElement('div')
+    container.append(DOMSerializer.fromSchema(schema).serializeNode(node))
+    expect(container.firstElementChild?.getAttribute('lang')).toBe('en-GB')
+    expect(DOMParser.fromSchema(schema).parse(container).firstChild?.eq(node)).toBe(true)
   })
 
   it('preserves article button insertion, dragging and undo from the extension group', async () => {

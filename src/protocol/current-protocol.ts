@@ -11,6 +11,7 @@ import { lifeGuideSchema } from './life-guide-schema'
 
 const anchorSchema = { type: 'string', minLength: 1, pattern: '\\S', description: 'Stable paragraph/heading anchor, unique within the article. New resource option bindings use the external option ID; existing anchors remain valid.' }
 const anchorAttribute = { name: 'anchorId', type: 'string', required: false, description: anchorSchema.description }
+const buttonLanguageSchema = { type: 'string', description: 'Language of the article button text, for example en or zh-CN.' }
 
 const componentListSchema = {
   type: 'array', uniqueItems: true, readOnly: true,
@@ -42,6 +43,19 @@ export const currentDocumentSchema = {
     lifeGuide: lifeGuideSchema,
     resourceQuestion: resourceQuestionSchema,
     resourceQuestionImage: resourceQuestionImageSchema,
+    articleButton: {
+      ...baseDocumentSchema.definitions.articleButton,
+      properties: {
+        ...baseDocumentSchema.definitions.articleButton.properties,
+        attrs: {
+          ...baseDocumentSchema.definitions.articleButton.properties.attrs,
+          properties: {
+            ...baseDocumentSchema.definitions.articleButton.properties.attrs.properties,
+            language: buttonLanguageSchema,
+          },
+        },
+      },
+    },
     heading: {
       ...baseDocumentSchema.definitions.heading,
       properties: {
@@ -98,10 +112,16 @@ const currentProtocol = {
     { id: 'image-layout', version: 1, schemaId: imageLayoutSchema.$id },
     { id: 'resource-question', version: 1, schemaId: resourceQuestionSchema.$id },
     { id: 'paragraph-anchor', version: 1 },
+    { id: 'article-button-language', version: 1 },
     { id: 'app-game-card', version: 1, schemaId: appGameCardSchema.$id },
     { id: 'life-guide', version: 1, schemaId: lifeGuideSchema.$id },
   ],
   nodes: [...protocolDefinition.nodes.map(node => {
+    if (node.type === 'articleButton') return {
+      ...node,
+      attributes: [...node.attributes, { name: 'language', ...buttonLanguageSchema, required: false }],
+      render: { ...node.render, attributeBindings: { ...node.render.attributeBindings, language: 'lang' } },
+    }
     if (node.type === 'heading') return {
       ...node, attributes: [...node.attributes, anchorAttribute],
       render: { ...node.render, attributeBindings: { ...node.render.attributeBindings, anchorId: 'data-anchor-id' } },

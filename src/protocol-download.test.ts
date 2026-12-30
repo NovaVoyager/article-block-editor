@@ -63,6 +63,10 @@ describe('Current protocol download', () => {
     const protocol = getCurrentProtocol()
     expect(protocol.fileFormat).toBe('article-content-protocol')
     expect(protocol.documentSchema).toEqual(currentDocumentSchema)
+    expect(protocol.nodes.find(node => node.type === 'articleButton')).toMatchObject({
+      attributes: expect.arrayContaining([expect.objectContaining({ name: 'language', type: 'string', required: false })]),
+      render: { attributeBindings: { language: 'lang' } },
+    })
     expect(protocol.nodes.find(node => node.type === 'paragraph')?.attributes).toContainEqual(expect.objectContaining({ name: 'fontSize', minimum: 8, maximum: 96 }))
     expect(protocol.nodes.find(node => node.type === 'image')?.attributes).toContainEqual(expect.objectContaining({ name: 'imageLayout', allowedValues: ['two-column'] }))
     expect(protocol.marks.map(mark => mark.type)).toEqual([...originalProtocol.marks.map(mark => mark.type), 'textStyle', 'highlight'])

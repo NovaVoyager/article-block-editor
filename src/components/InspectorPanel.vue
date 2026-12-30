@@ -267,6 +267,10 @@ function setButtonStyle(event: Event) {
           <input :value="attrs.text" type="text" @change="textPatch('text', $event)" />
         </label>
         <label class="field-label">
+          <span>语言</span>
+          <input :value="attrs.language" type="text" placeholder="如 en、zh-CN（可选）" @change="optionalTextPatch('language', $event)" />
+        </label>
+        <label class="field-label">
           <span>展示样式</span>
           <select :value="attrs.style" @change="setButtonStyle">
             <option value="text">文字操作</option>
