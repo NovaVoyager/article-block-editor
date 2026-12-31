@@ -31,6 +31,26 @@ afterEach(() => {
   wrappers.splice(0).forEach(wrapper => wrapper.unmount())
   document.body.innerHTML = ''
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('loads examples, inserts a question and reports reader choices over HTTP without randomUUID', async () => {
+  const webCrypto = globalThis.crypto
+  vi.stubGlobal('crypto', { getRandomValues: webCrypto.getRandomValues.bind(webCrypto) })
+  const { wrapper, api } = await create()
+  const choices = () => api.getJSON().content!.filter(node => node.attrs?.kind === 'story_choice')
+  const sampleId = choices()[0]!.attrs!.id
+  expect(sampleId).toMatch(/^story-.+/)
+
+  await wrapper.findAll('.module-card').find(button => button.get('strong').text() === '读者选择')!.trigger('click')
+  expect(new Set(choices().map(node => node.attrs!.id)).size).toBe(2)
+  expect(api.validate().valid).toBe(true)
+
+  await wrapper.findAll('.playground-controls label').find(label => label.text() === '只读')!.get('input').setValue(true)
+  const groups = wrapper.findAll('.story-answer input').map(input => input.attributes('name'))
+  expect(new Set(groups).size).toBe(2)
+  await wrapper.get('.story-answer input[value="talk-first"]').setValue(true)
+  expect(wrapper.get('.playground-controls [role="status"]').text()).toContain(`读者选择 · ${sampleId} → talk-first`)
 })
 
 describe('Demo JSON string rendering entry', () => {
@@ -68,8 +88,12 @@ describe('Demo JSON string rendering entry', () => {
     await render(wrapper, JSON.stringify(doc('当前自定义文档')))
     await wrapper.findAll('.playground-json-actions button').find(button => button.text() === '填入示例')!.trigger('click')
     const sample = JSON.parse((wrapper.get('#demo-json-source').element as HTMLTextAreaElement).value) as ProseMirrorJSON
-    expect(sample.used_components).toEqual(['articleButton', 'try_it_yourself', 'visual_guide', 'method_comparison', 'our_tests', 'interactive_checklist', 'practical_tips'])
+    expect(sample.used_components).toEqual([
+      'articleButton', 'try_it_yourself', 'visual_guide', 'method_comparison', 'our_tests', 'interactive_checklist', 'practical_tips',
+      'story_highlights', 'story_analysis', 'story_perspectives', 'story_timeline', 'story_choice',
+    ])
     expect(sample.content!.filter(node => node.type === 'lifeGuide')).toHaveLength(6)
+    expect(sample.content!.filter(node => node.type === 'storyBlock')).toHaveLength(5)
     expect(api.getJSON()).toEqual(doc('当前自定义文档'))
     await wrapper.findAll('.playground-json-actions button').find(button => button.text() === '填入当前文档')!.trigger('click')
     expect(JSON.parse((wrapper.find('#demo-json-source').element as HTMLTextAreaElement).value)).toEqual(api.getJSON())
@@ -89,7 +113,7 @@ describe('Demo JSON string rendering entry', () => {
     ] }
     await render(wrapper, JSON.stringify(value))
     const editors = wrapper.findAllComponents(ArticleEditor)
-    expect(new Set(wrapper.findAll('.module-grid').map(grid => grid.attributes('id'))).size).toBe(6)
+    expect(new Set(wrapper.findAll('.module-grid').map(grid => grid.attributes('id'))).size).toBe(8)
     expect(editors[0]!.findAll('.media-node[data-image-layout="two-column"]')).toHaveLength(2)
     expect(editors[0]!.find('.article-editor').attributes('contenteditable')).toBe('false')
     expect(editors[1]!.find('.article-editor').text()).toBe('')

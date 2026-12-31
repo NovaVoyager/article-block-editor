@@ -1,8 +1,11 @@
 import type { EditorModule, ProseMirrorJSON } from './types'
 import { kindLabels, type AppGameKind } from './app-game-card'
+import { createActionId } from './identity'
 import { createResourceQuestion } from './resource-question'
 import { createLifeGuideAttrs, lifeGuideLabels, type LifeGuideKind } from './life-guide'
 import { createLifeGuideExample } from './life-guide-examples'
+import { createStoryBlockAttrs, storyBlockLabels, type StoryBlockKind } from './story-block'
+import { createStoryBlockExample } from './story-block-examples'
 
 const defaultImage = 'https://placehold.co/1200x675/F1EEE7/3A3A36?text=Article+Image'
 
@@ -22,6 +25,14 @@ const guideDescriptions: Record<LifeGuideKind, string> = {
   our_tests: '记录测试条件、结果与证据',
   interactive_checklist: '按组核对并查看进度',
   practical_tips: '展开操作步骤与备选做法',
+}
+
+const storyDescriptions: Record<StoryBlockKind, string> = {
+  story_highlights: '图标标签与剧情摘要',
+  story_analysis: '分段解读人物与情节',
+  story_perspectives: '并排呈现人物观点',
+  story_timeline: '按顺序梳理关键情节',
+  story_choice: '让读者选择剧情走向',
 }
 
 export const editorModules: EditorModule[] = [
@@ -45,7 +56,7 @@ export const editorModules: EditorModule[] = [
     create: () => ({
       type: 'articleButton',
       attrs: {
-        id: `action-${crypto.randomUUID().slice(0, 8)}`,
+        id: createActionId(),
         text: '了解更多',
         style: 'button',
         title: '文章操作',
@@ -98,6 +109,11 @@ export const editorModules: EditorModule[] = [
     type: kind, title: lifeGuideLabels[kind], description: guideDescriptions[kind],
     icon: kind, group: 'lifeGuide', create: () => ({ type: 'lifeGuide', attrs: createLifeGuideAttrs(kind) }),
     createExample: () => ({ type: 'lifeGuide', attrs: createLifeGuideExample(kind) }),
+  })),
+  ...(Object.keys(storyBlockLabels) as StoryBlockKind[]).map((kind): EditorModule => ({
+    type: kind, title: storyBlockLabels[kind], description: storyDescriptions[kind],
+    icon: kind, group: 'story', create: () => ({ type: 'storyBlock', attrs: createStoryBlockAttrs(kind) }),
+    createExample: () => ({ type: 'storyBlock', attrs: createStoryBlockExample(kind) }),
   })),
 ]
 

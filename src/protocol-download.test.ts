@@ -71,11 +71,16 @@ describe('Current protocol download', () => {
     expect(protocol.nodes.find(node => node.type === 'image')?.attributes).toContainEqual(expect.objectContaining({ name: 'imageLayout', allowedValues: ['two-column'] }))
     expect(protocol.marks.map(mark => mark.type)).toEqual([...originalProtocol.marks.map(mark => mark.type), 'textStyle', 'highlight'])
     expect(protocol.extensions).toContainEqual(expect.objectContaining({ id: 'app-game-card' }))
+    expect(protocol.extensions).toContainEqual(expect.objectContaining({ id: 'story-block', schemaId: protocol.documentSchema.definitions.storyBlock.$id }))
+    expect(protocol.nodes.find(node => node.type === 'storyBlock')?.attributes.map(attr => attr.name))
+      .toEqual(['kind', 'title', 'items', 'paragraphs', 'id', 'question', 'options'])
     expect(protocol.businessComponents).toEqual([
       { id: 'articleButton', nodeType: 'articleButton' }, { id: 'resourceQuestion', nodeType: 'resourceQuestion' },
       { id: 'app', nodeType: 'appGameCard', kind: 'app' }, { id: 'game', nodeType: 'appGameCard', kind: 'game' },
       ...['try_it_yourself', 'visual_guide', 'method_comparison', 'our_tests', 'interactive_checklist', 'practical_tips']
         .map(kind => ({ id: kind, nodeType: 'lifeGuide', kind })),
+      ...['story_highlights', 'story_analysis', 'story_perspectives', 'story_timeline', 'story_choice']
+        .map(kind => ({ id: kind, nodeType: 'storyBlock', kind })),
     ])
     protocol.documentSchema.definitions.paragraph.properties.attrs.properties.fontSize.maximum = 10
     protocol.nodes[0]!.description = 'mutated'
@@ -95,10 +100,16 @@ describe('Current protocol download', () => {
       expect(validate({ ...extendedDocument, usedComponents: invalid })).toBe(false)
     }
     expect(validate({ type: 'doc', content: [{ type: 'paragraph', used_components: [] }] })).toBe(false)
-    const validDocuments = [toProtocolJSON(initialDocument), extendedDocument, { ...extendedDocument, usedComponents: [] }]
+    const story = toProtocolJSON({ type: 'doc', content: [
+      { type: 'storyBlock', attrs: { kind: 'story_analysis', title: 'Why June waits', paragraphs: ['One paragraph'] } },
+      { type: 'storyBlock', attrs: { kind: 'story_choice', id: 'q', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] } },
+    ] })
+    const invalidChoice = { type: 'doc', content: [{ type: 'storyBlock', attrs: { kind: 'story_choice', id: 'q', options: [] } }] }
+    const validDocuments = [toProtocolJSON(initialDocument), extendedDocument, { ...extendedDocument, usedComponents: [] }, story]
     for (const value of validDocuments) expect(validate(value)).toBe(true)
-    for (const value of [invalidSize, invalidLayout, invalidColor, { type: 'unknown' }]) expect(validate(value)).toBe(false)
-    for (const value of [...validDocuments, invalidSize, invalidLayout, invalidColor]) {
+    const invalidDocuments = [invalidSize, invalidLayout, invalidColor, invalidChoice, { type: 'unknown' }]
+    for (const value of invalidDocuments) expect(validate(value)).toBe(false)
+    for (const value of [...validDocuments, ...invalidDocuments]) {
       expect(validate(value)).toBe(validateProtocolDocument(value).valid)
     }
   })

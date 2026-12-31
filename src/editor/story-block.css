@@ -1,0 +1,149 @@
+.article-studio .story-block {
+  min-height: 64px;
+  container-name: story;
+}
+
+.article-studio .story-block * { min-width: 0; }
+.article-studio .article-editor .story-tile h3,
+.article-studio .article-editor .story-step h4 {
+  font-size: 16px;
+  letter-spacing: normal;
+}
+
+.article-studio .article-editor .story-block p { white-space: pre-line; }
+.article-studio .story-cards {
+  --story-gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--story-gap);
+}
+
+.article-studio :where([data-story-kind='story_perspectives']) .story-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.article-studio .story-tile {
+  /* Grow each row of highlights to fill the available space, up to three per row. */
+  flex: 1 1 calc((100% - 2 * var(--story-gap)) / 3);
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--story-tint, color-mix(in srgb, var(--story-tone) 10%, var(--paper)));
+}
+
+.article-studio .story-tile .story-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--story-tone);
+  font-size: .93em;
+  font-weight: 600;
+}
+
+.article-studio .story-tile.story-light-tone { border-inline-start: 3px solid var(--story-tone); }
+.article-studio .story-tile.story-light-tone .story-label {
+  color: color-mix(in srgb, var(--story-tone) 30%, var(--ink));
+}
+
+.article-studio .story-block[data-story-kind='story_perspectives'] .story-label { font-size: 1.04em; }
+.article-studio .story-glyph { font: 500 16px/1.25 'Segoe UI Emoji', 'Apple Color Emoji', 'Segoe UI Symbol', sans-serif; }
+.article-studio .story-glyph svg { display: block; }
+.article-studio .article-editor .story-tile * + h3 { margin-top: 9px; }
+.article-studio .article-editor .story-tile * + p { margin-top: 7px; }
+
+@container story (max-width: 530px) {
+  .article-studio .story-cards { grid-template-columns: 1fr; }
+  .article-studio .story-tile { flex-basis: 100%; padding: 13px 14px; }
+}
+
+.article-studio .article-editor .story-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.article-studio .story-timeline .story-step {
+  position: relative;
+  min-height: 26px;
+  margin: 0;
+  padding: 1px 0 17px 37px;
+}
+
+.article-studio .story-timeline .story-step:last-child { padding-bottom: 0; }
+.article-studio .story-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 17px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--line);
+}
+
+.article-studio .story-number {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  height: 26px;
+  width: 26px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--accent-dark);
+  font-size: .86em;
+  font-weight: 600;
+}
+
+.article-studio .article-editor .story-step p { margin-top: 5px; }
+.article-studio .story-question {
+  font-size: 16px;
+  white-space: pre-line;
+}
+
+.article-studio .story-answer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 13px;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+}
+
+.article-studio .story-answer + .story-answer { margin-top: 9px; }
+.article-studio label.story-answer { cursor: pointer; }
+.article-studio label.story-answer:hover { border-color: var(--accent); }
+.article-studio .story-answer:has(:focus-visible) { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+.article-studio .story-answer:has(:checked) { background: var(--accent-soft); border-color: var(--accent); }
+.article-studio .story-answer input {
+  position: absolute;
+  opacity: 0;
+  width: 18px;
+  height: 18px;
+  left: 13px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.article-studio .story-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+.article-studio .story-answer input:checked + .story-mark { background: var(--accent-dark); border-color: var(--accent-dark); }
+.article-studio .story-answer input:checked + .story-mark::after {
+  content: '';
+  width: 10px;
+  height: 5px;
+  border: solid white;
+  border-width: 0 0 2.5px 2.5px;
+  transform: translateY(-1px) rotate(-45deg);
+}

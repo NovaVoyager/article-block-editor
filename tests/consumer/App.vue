@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import DefaultEditor, { ArticleEditor, createEmptyDocument, validateProtocolDocument } from 'article-block-editor'
 import type { ArticleEditorExpose, ArticleEditorError, ArticleEditorProps, ProseMirrorJSON } from 'article-block-editor'
-import type { AppGameCardClick, AppGameData, AppGameKind, ResourceQuestionData } from 'article-block-editor'
+import type { AppGameCardClick, AppGameData, AppGameKind, ResourceQuestionData, StoryChoiceEvent } from 'article-block-editor'
 import 'article-block-editor/style.css'
 
 const content = ref<ProseMirrorJSON>({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '独立项目通过 npm 安装的编辑器' }] }] })
@@ -20,6 +20,9 @@ function showDestination({ href, event }: AppGameCardClick) {
   event.preventDefault()
   status.value = href
 }
+function showChoice({ questionId, optionId }: StoryChoiceEvent) {
+  status.value = questionId + ' → ' + optionId
+}
 const catalog: Record<AppGameKind, AppGameData> = {
   app: { id: 17, name: '宿主应用', banner: '/app.jpg,/app-2.jpg' },
   game: { id: 18, name: '宿主游戏', rating: 4.2, banner: '/game.jpg' },
@@ -35,7 +38,8 @@ const onError = (error: ArticleEditorError) => { status.value = error.message }
     <label><input v-model="readonly" type="checkbox">宿主只读开关</label>
     <button @click="api?.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '宿主异步加载的新文章' }] }] })">宿主替换内容</button>
     <p role="status">{{ status }} · change {{ changes }}</p>
-    <ArticleEditor ref="api" v-model="content" v-bind="options" :readonly="readonly" @change="changes++" @save="onSave" @error="onError" @app-game-click="showDestination">
+    <ArticleEditor ref="api" v-model="content" v-bind="options" :readonly="readonly" @change="changes++" @save="onSave"
+      @error="onError" @app-game-click="showDestination" @story-choice="showChoice">
       <template #app-game-picker="{ kind, select }">
         <button @click="select(catalog[kind])">{{ catalog[kind].name }}</button>
       </template>

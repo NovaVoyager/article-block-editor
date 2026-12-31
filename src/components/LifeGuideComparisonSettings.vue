@@ -26,10 +26,12 @@ function setValue(method: Comparison['methods'][number], index: number, event: E
 </script>
 
 <template>
-  <LifeGuideList :items="columns" label="维度" :create="() => ({ label: '', values: [] as string[] })" @update="setColumns" v-slot="{ item, replace }">
+  <LifeGuideList :items="columns" label="维度" :summary="item => item.label"
+    :create="() => ({ label: '', values: [] as string[] })" @update="setColumns" v-slot="{ item, replace }">
     <LifeGuideFields :value="item" :fields="[{ key: 'label', label: '维度名称' }]" @patch="replace({ ...item, ...$event })" />
   </LifeGuideList>
   <LifeGuideList :items="data.methods" label="方案" :create="() => ({ name: '', values: data.dimensions.map(() => '') })"
+    :summary="item => item.name"
     @update="emit('patch', { methods: $event })" v-slot="{ item, replace }">
     <LifeGuideFields :value="item" :fields="[{ key: 'name', label: '方案名称' }]" @patch="replace({ ...item, ...$event })" />
     <label v-for="(dimension, index) in data.dimensions" :key="index" class="field-label">

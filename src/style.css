@@ -1,4 +1,5 @@
 @import './editor/life-guide.css';
+@import './editor/story-block.css';
 
 .article-studio {
   position: relative;
@@ -710,6 +711,26 @@
 .article-studio .article-editor h5 { font-size: 16px; }
 .article-studio .article-editor h6 { font-size: 14px; }
 
+.article-studio .article-editor .life-guide,
+.article-studio .article-editor .story-block {
+  display: grid;
+  gap: 14px;
+  container-type: inline-size;
+  margin: 18px 0;
+  padding: clamp(14px, 3%, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.article-studio .article-editor .life-guide h3,
+.article-studio .article-editor .story-block .story-title { font-size: 20px; }
+
 .article-studio .device-mobile .article-editor h1 { font-size: 30px; }
 .article-studio .device-mobile .article-editor h2 { font-size: 24px; }
 
@@ -1304,9 +1325,12 @@
   width: 100%; padding: 9px; border: 1px solid #dedad0; border-radius: 8px; resize: vertical; font: 12px/1.6 sans-serif;
 }
 .article-studio .resource-help { margin: 8px 0 14px; color: var(--muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
-.article-studio .resource-binding { margin: 12px 0; padding: 12px; border: 1px solid #e2ddeb; border-radius: 10px; background: #faf9ff; }
-.article-studio .resource-binding > strong { display: block; font-size: 12px; overflow-wrap: anywhere; }
-.article-studio .resource-binding > small { display: block; margin: 5px 0 10px; color: var(--muted); overflow-wrap: anywhere; }
+.article-studio .resource-binding { margin: 10px 0; }
+.article-studio .resource-binding .inspector-item-toggle[aria-expanded="true"] .inspector-item-preview {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.article-studio .resource-binding .inspector-item-content > small { display: block; margin: 5px 0 10px; color: var(--muted); overflow-wrap: anywhere; }
 .article-studio .resource-binding-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .article-studio .resource-binding-actions .action-button { min-height: 32px; height: auto; padding: 7px 10px; }
 .article-studio .resource-switch { display: flex; align-items: center; gap: 8px; margin: 22px 0 16px; font-size: 12px; font-weight: 600; }

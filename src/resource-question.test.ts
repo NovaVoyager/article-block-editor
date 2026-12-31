@@ -7,6 +7,7 @@ import { DOMParser, DOMSerializer } from '@tiptap/pm/model'
 import { closeHistory } from '@tiptap/pm/history'
 import Ajv from 'ajv'
 import ArticleEditor from './ArticleEditor.vue'
+import ResourceQuestionSettings from './components/ResourceQuestionSettings.vue'
 import type { ArticleEditorExpose, ArticleEditorProps, ImageUploadHandler, ImageUploadResult } from './editor/public-types'
 import type { ProseMirrorJSON } from './editor/types'
 import { createProtocolExtensions } from './editor/extensions'
@@ -289,6 +290,58 @@ describe('paragraph binding identity', () => {
 })
 
 describe('resource question component workflow', () => {
+  it('folds each binding independently and keeps missing targets visible until rebound', async () => {
+    const value = article()
+    value.content![0]!.attrs!.options = [data.options[0], { ...data.options[1], targetAnchorId: 'gone' }]
+    const { wrapper, editor, api } = await component({ modelValue: value })
+    selectNode(editor, 0); await settle()
+    const [first, second] = wrapper.findAll('.resource-binding .inspector-item-toggle')
+    const secondBody = wrapper.findAll('.resource-binding .inspector-item-content')[1]!
+    expect(first!.attributes('aria-expanded')).toBe('true')
+    expect(second!.attributes('aria-expanded')).toBe('false')
+    expect(second!.text()).toContain('30分钟以上')
+    expect(second!.text()).toContain('目标已失效')
+    expect(secondBody.isVisible()).toBe(false)
+    const before = api.getJSON()
+    await second!.trigger('click')
+    expect(first!.attributes('aria-expanded')).toBe('true')
+    expect(secondBody.isVisible()).toBe(true)
+    expect(secondBody.text()).toContain('选项 ID：slow')
+    expect(secondBody.get('.resource-warning').text()).toContain('原目标已不存在')
+    await first!.trigger('click')
+    expect(second!.attributes('aria-expanded')).toBe('true')
+    expect(api.getJSON()).toEqual(before)
+    await secondBody.get('select').setValue(String(paragraphTargets(editor.state.doc)[0]!.pos))
+    await settle()
+    expect(second!.text()).not.toContain('目标已失效')
+    expect(secondBody.find('.resource-warning').exists()).toBe(false)
+    expect(second!.attributes('aria-expanded')).toBe('true')
+    expect(first!.attributes('aria-expanded')).toBe('false')
+    expect(api.getJSON().content![0]!.attrs!.options).toContainEqual({ ...data.options[1], targetAnchorId: 'slow' })
+  })
+
+  it('tracks expansion by option ID and resets it and search when a resource or question changes', async () => {
+    const original = { ...data, id: 'q1', revealKey: 'unlock-q1', hideFollowing: false }
+    const wrapper = mount(ResourceQuestionSettings, { props: { question: original, targets: [] } })
+    wrappers.push(wrapper)
+    const toggles = () => wrapper.findAll('.resource-binding .inspector-item-toggle')
+    const expanded = () => toggles().map(button => button.attributes('aria-expanded'))
+    const search = wrapper.get<HTMLInputElement>('input[type="search"]')
+    await search.setValue('正文')
+    await wrapper.setProps({ question: { ...original, options: [...original.options].reverse() } })
+    expect(expanded()).toEqual(['false', 'true'])
+    expect(search.element.value).toBe('正文')
+    const replacement = { ...original, resourceId: 'different', options: [...original.options].reverse() }
+    await wrapper.setProps({ question: replacement })
+    expect(expanded()).toEqual(['true', 'false'])
+    expect(search.element.value).toBe('')
+    await toggles()[1]!.trigger('click')
+    await search.setValue('标题')
+    await wrapper.setProps({ question: { ...replacement, id: 'q2', revealKey: 'unlock-q2' } })
+    expect(expanded()).toEqual(['true', 'false'])
+    expect(search.element.value).toBe('')
+  })
+
   it('converts a legacy binding from the inspector and then locates by external option ID', async () => {
     const value = article()
     value.content![0]!.attrs!.options = [{ id: 'AUV6gOa9', label: '5分钟以内', targetAnchorId: 'paragraph-old' }]

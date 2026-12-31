@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core'
 import { NodeSelection } from '@tiptap/pm/state'
 import type { SelectedNode } from './types'
 import { copyWithFreshIdentities } from './anchors'
+import { createActionId } from './identity'
 
 export function getSelectedNode(editor: Editor): SelectedNode | null {
   const { doc, selection } = editor.state
@@ -68,7 +69,7 @@ export function duplicateNode(editor: Editor, selected: SelectedNode) {
   let duplicate = copyWithFreshIdentities(selected.node)
   if (duplicate.type.name === 'articleButton' && duplicate.attrs.style !== 'link') {
     duplicate = duplicate.type.create(
-      { ...duplicate.attrs, id: `action-${crypto.randomUUID().slice(0, 8)}` },
+      { ...duplicate.attrs, id: createActionId() },
       duplicate.content,
       duplicate.marks,
     )

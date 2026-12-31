@@ -1,6 +1,12 @@
 # Article Studio / article-block-editor
 
-基于 Tiptap 3 / ProseMirror 的 Vue 3 富文本编辑器，提供模块库、拖放画布、属性面板和 JSON 导入导出。文章使用 Article Content Protocol v1 及其扩展，可嵌入资源问题、应用与游戏卡片，以及六种生活指南交互模块。
+基于 Tiptap 3 / ProseMirror 的 Vue 3 富文本编辑器，提供模块库、拖放画布、属性面板和 JSON 导入导出。文章使用 Article Content Protocol v1 及其扩展，可嵌入资源问题、应用与游戏卡片、六种生活指南交互模块和[五种剧情组件](#剧情组件)。
+
+## 属性面板中的多条配置
+
+剧情组件、生活指南和资源问题的选项绑定均支持逐项折叠。每组默认展开第一项，点击条目名称或箭头即可展开或收起，也可以同时打开多项对照编辑。收起时仍能看到序号和内容摘要。支持增删排序的列表会自动展开新增项，收起后仍可移动或删除条目。
+
+折叠只改变当前属性面板的显示，不会写入文章 JSON，也不影响预览或读者看到的内容。
 
 ## 资源问题模块
 
@@ -240,6 +246,76 @@ async function publish(article: ProseMirrorJSON) {
 }
 ```
 
+## 剧情组件
+
+在左侧 **内容模块 → 剧情组件** 点击名称或拖到画布可插入空白组件。点击名称旁的 **示例** 可插入已填好内容的组件。五个示例讲述同一个蓝裙子故事，演示页顶部的 **加载示例** 可一次查看全部内容。也可以打开 **JSON 字符串渲染 → 填入示例** 查看对应的文章 JSON。
+
+选中组件后，在右侧属性面板编辑内容、增删条目或调整顺序。五种组件共用 `type: "storyBlock"`，以 `attrs.kind` 区分。文章根字段 `used_components` 按首次出现顺序收集下表的英文标识并去重。
+
+剧情解读、人物视角、剧情时间线和读者选择均可在 **模块标题** 中填写 `attrs.title`。标题为空或旧文章没有此字段时，组件直接显示内容。剧情亮点仅保留每张卡片的标题。时间线的节点标题和读者选择的题干均可独立编辑。
+
+| 编辑器入口 | `attrs.kind` / `used_components` | 除 `kind` 外的属性 | 渲染效果 |
+| --- | --- | --- | --- |
+| 剧情亮点 | `story_highlights` | `items: [{ icon, label, tone, title, description }]` | 每行最多三张，同行卡片等分可用宽度，末行不足三张时自动铺满，窄屏单列显示 |
+| 剧情解读 | `story_analysis` | `title?: string`、`paragraphs: string[]` | 按数组顺序逐段显示正文 |
+| 人物视角 | `story_perspectives` | `title?: string`、`items: [{ label, tone, description }]` | 每行最多两个视角，分别显示人物标签和观点 |
+| 剧情时间线 | `story_timeline` | `title?: string`、`items: [{ title, description }]` | 按数组顺序自动编号，显示节点标题和说明 |
+| 读者选择 | `story_choice` | `title?: string`、`id`、`question?: string`、`options: [{ id, label }]` | 标题下方显示可选题干和选项，预览和只读模式支持单选与改选 |
+
+**图标和配色**
+
+编辑、预览和只读模式均沿用生活指南的浅色背景、正文颜色和边框。时间线编号和单选高亮跟随编辑器主题色。自定义颜色较浅时，卡片保留原色作为点缀，同时加深标签文字以便阅读。
+
+在 **剧情亮点 → 属性设置** 展开一条亮点。将鼠标悬停在图标上，或用 Tab 键聚焦图标，即可查看英文名。点击图标会自动填入 `icon` 并更新画布。也可以直接输入图标名、表情或符号。点击 **清空** 或留空可隐藏图标。
+
+| 图标 | 名称 | 图标 | 名称 | 图标 | 名称 |
+| --- | --- | --- | --- | --- | --- |
+| 火焰 | `flame` | 交叉箭头 | `shuffle` | 圆圈问号 | `circle-help` |
+| 爱心 | `heart` | 星星 | `star` | 星光 | `sparkles` |
+| 闪电 | `zap` | 书签 | `bookmark` | 眼睛 | `eye` |
+
+剧情亮点和人物视角的每个条目都能单独设置 `tone`。可选预设 `coral`、`violet`、`blue`、`sky`、`amber`、`teal`，也可以用取色器或输入六位色值。自定义色保存为 `#RRGGBB`，如 `#42CCAA`。两种卡片在窄画布上自动改为单列。
+
+### 在只读页面接收读者选择
+
+```vue
+<script setup lang="ts">
+import {
+  ArticleEditor, createStoryBlockAttrs, getUsedComponents,
+  type ProseMirrorJSON, type StoryChoiceEvent,
+} from '@nova_voyager/article-block-editor'
+import '@nova_voyager/article-block-editor/style.css'
+
+const choice = createStoryBlockAttrs('story_choice')
+choice.id = 'lily-invitation'
+choice.title = 'A seat for June?'
+choice.question = 'If you were Lily, would you invite June to sit with Dad?'
+choice.options = [
+  { id: 'invite', label: 'Yes, I’d wave her over.' },
+  { id: 'talk-first', label: 'Only after we talk about the dress.' },
+  { id: 'wait', label: 'No, I’d ask her to wait outside.' },
+]
+const article: ProseMirrorJSON = {
+  type: 'doc',
+  content: [{ type: 'storyBlock', attrs: choice }],
+}
+article.used_components = getUsedComponents(article) // ['story_choice']
+
+function handleChoice({ questionId, optionId }: StoryChoiceEvent) {
+  console.log(questionId, optionId) // 选择第二项时输出 lily-invitation 和 talk-first
+}
+</script>
+
+<template>
+  <ArticleEditor :model-value="article" readonly :show-toolbar="false"
+    :show-library="false" :show-inspector="false" @story-choice="handleChoice" />
+</template>
+```
+
+`createStoryBlockAttrs(kind)` 可创建任意一种剧情组件的空白属性。每个列表至少保留一项，读者选择至少保留两个选项。题目 `id` 在整篇文章的读者选择中唯一，选项 `id` 在同一题内唯一。编辑器自动生成 ID，移动题目或排序选项会保留 ID，复制题目会生成新的题目 ID。
+
+预览或只读时，首次选择和改选都会触发 `@story-choice`。读者的选择仅保留在当前视图中，不写入文章 JSON，也不会触发内容 `change`。如需保存答案，请在回调中结合文章和读者标识交给业务端处理。演示页会在顶部显示最近选择的题目 ID 和选项 ID。
+
 ## 本地开发 / 测试入口
 
 需要 Node.js 22.12+：
@@ -257,7 +333,7 @@ npm run dev
 
 演示页已接入本地图片处理回调，可以点击“上传图片”、在图片属性中上传替换，或将本地图片文件拖入正文。演示仅转为 Data URL 预览，不发送至服务器，单张限 2 MB；多张大图可能超出 localStorage 草稿容量。正式项目请接入自己的上传接口，返回持久图片地址。
 
-左侧“基础内容”保留图片、引用、代码块和表格，“扩展”分组放置文章按钮、资源问题、应用卡片和游戏卡片；两个分组均可独立折叠/展开（默认展开）。正文、标题 H1–H6、有序/无序列表及分割线统一在中间工具栏操作；旧文档仍兼容。
+左侧“基础内容”“扩展”“生活指南”“剧情组件”四个分组默认展开，可独立折叠。正文、标题 H1–H6、有序/无序列表及分割线统一在中间工具栏操作。
 
 表格初始为 3 行 3 列，但行列数不固定。点击任意单元格，右侧同时显示“表格结构”和单元格内的正文属性；可在当前行下方添加行、当前列右侧添加列，或删除选中的行列（至少保留一行一列）。选中整张表格时操作末行/末列；面板实时显示行列数，结构调整支持撤销重做并保存至现有 JSON 协议。
 
@@ -337,6 +413,7 @@ function onError(error: ArticleEditorError) {
 | `change` | `ProseMirrorJSON` | 同上；父组件回传或通过 modelValue 加载文档不循环触发 |
 | `save` | `ProseMirrorJSON` | 用户点击保存、无待上传图片且校验通过，不代表后端保存成功 |
 | `app-game-click` | `AppGameCardClick` | 点击详情链接时触发，含 `item`、`kind`、`href` 和原生 `event` |
+| `story-choice` | `StoryChoiceEvent` | 读者在预览或只读模式下选择或改选时触发，含 `questionId`、`optionId` 两个字符串 |
 | `ready` | `ArticleEditorExpose` | 初始化完成，可以调用 ref 方法 |
 | `validation` | `{ valid, errors }` | 当前文档协议校验结果 |
 | `error` | `{ source, message, errors, fileName? }` | 校验/导入/上传/协议下载失败；source 为 modelValue、setContent、json、save、upload 或 protocol；上传错误包含 fileName |
@@ -452,6 +529,7 @@ Vue 是 peer dependency，不打进包；Tiptap/ProseMirror 等运行时依赖�
 | `app` | 应用卡片 | `appGameCard`，`attrs.kind` 为 `app` |
 | `game` | 游戏卡片 | `appGameCard`，`attrs.kind` 为 `game` |
 | `try_it_yourself`、`visual_guide`、`method_comparison`、`our_tests`、`interactive_checklist`、`practical_tips` | 生活指南六种交互 | `lifeGuide`，每种交互采用自身的 `attrs.kind` |
+| `story_highlights`、`story_analysis`、`story_perspectives`、`story_timeline`、`story_choice` | [五种剧情组件](#剧情组件) | `storyBlock`，每种组件采用自身的 `attrs.kind` |
 
 例如，下面的文章有三张卡片，渲染端可以从 `used_components` 直接判断要加载哪两类组件。
 

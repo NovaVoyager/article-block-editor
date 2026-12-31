@@ -15,11 +15,14 @@ import type { SelectedNode } from '../editor/types'
 import type { TableCommand, TableContext } from '../editor/table'
 import { firstBanner, kindLabels, resolveAppGameCardLabels, type AppGameCardAttrs, type AppGameCardLabels } from '../editor/app-game-card'
 import { normalizeFontSize } from '../editor/font-size'
+import { createActionId } from '../editor/identity'
 import { normalizeImageLayout } from '../editor/image-layout'
 import ImageFilePicker from './ImageFilePicker.vue'
 import ResourceQuestionSettings from './ResourceQuestionSettings.vue'
 import LifeGuideSettings from './LifeGuideSettings.vue'
 import { lifeGuideLabels, type LifeGuideAttrs } from '../editor/life-guide'
+import StoryBlockSettings from './StoryBlockSettings.vue'
+import { storyBlockLabels, type StoryBlockAttrs } from '../editor/story-block'
 import type { ParagraphTarget, ResourceQuestionAttrs } from '../editor/resource-question'
 
 const props = defineProps<{
@@ -68,8 +71,10 @@ const names: Record<string, string> = {
 const type = computed(() => props.selected?.node.type.name ?? '')
 const attrs = computed<Record<string, unknown>>(() => props.selected?.node.attrs ?? {})
 const guide = computed(() => attrs.value as unknown as LifeGuideAttrs)
+const story = computed(() => attrs.value as unknown as StoryBlockAttrs)
 const selectedName = computed(() => {
   if (type.value === 'lifeGuide') return lifeGuideLabels[guide.value.kind]
+  if (type.value === 'storyBlock') return storyBlockLabels[story.value.kind]
   if (type.value === 'appGameCard') return kindLabels[card.value.kind] + '卡片'
   return names[type.value] || type.value
 })
@@ -135,7 +140,7 @@ function setButtonStyle(event: Event) {
   const patch: Record<string, unknown> = { style }
   if (style !== 'link') {
     patch.href = null
-    if (!attrs.value.id) patch.id = `action-${crypto.randomUUID().slice(0, 8)}`
+    if (!attrs.value.id) patch.id = createActionId()
   }
   emit('patch', patch)
 }
@@ -161,7 +166,7 @@ function setButtonStyle(event: Event) {
           <small>当前模块</small>
           <strong>{{ selectedName }}</strong>
         </div>
-        <code>{{ type === 'lifeGuide' ? guide.kind : type }}</code>
+        <code>{{ type === 'lifeGuide' || type === 'storyBlock' ? attrs.kind : type }}</code>
       </div>
 
       <section v-if="table" class="property-section table-structure">
@@ -317,6 +322,8 @@ function setButtonStyle(event: Event) {
 
       <LifeGuideSettings v-if="type === 'lifeGuide'" :key="selected?.pos" :guide="guide" :readonly="readonly"
         :can-upload="canUpload" :uploading="uploading" @patch="emit('patch', $event)" @upload="emit('uploadImage', $event)" />
+      <StoryBlockSettings v-if="type === 'storyBlock'" :key="selected?.pos" :story="story" :readonly="readonly"
+        @patch="emit('patch', $event)" />
       <ResourceQuestionSettings v-if="type === 'resourceQuestion'" :question="attrs as unknown as ResourceQuestionAttrs" :targets="paragraphTargets ?? []" :readonly="readonly"
         :can-upload="canUpload" :uploading="uploading" @upload="emit('uploadQuestionImage', $event)"
         @choose="emit('chooseResource')" @bind="(optionId, pos) => emit('bindOption', optionId, pos)" @navigate="emit('navigateAnchor', $event)" @patch="emit('patch', $event)" />

@@ -8,6 +8,7 @@ import resourceQuestionImageSchema from './resource-question-image-v1.schema.jso
 
 import appGameCardSchema from './app-game-card-v1.schema.json'
 import { lifeGuideSchema } from './life-guide-schema'
+import { storyBlockSchema, storyTones } from './story-block-schema'
 
 const anchorSchema = { type: 'string', minLength: 1, pattern: '\\S', description: 'Stable paragraph/heading anchor, unique within the article. New resource option bindings use the external option ID; existing anchors remain valid.' }
 const anchorAttribute = { name: 'anchorId', type: 'string', required: false, description: anchorSchema.description }
@@ -38,9 +39,15 @@ export const currentDocumentSchema = {
   },
   definitions: {
     ...baseDocumentSchema.definitions,
-    blockNode: { oneOf: [...baseDocumentSchema.definitions.blockNode.oneOf, { $ref: '#/definitions/appGameCard' }, { $ref: '#/definitions/lifeGuide' }] },
+    blockNode: { oneOf: [
+      ...baseDocumentSchema.definitions.blockNode.oneOf,
+      { $ref: '#/definitions/appGameCard' },
+      { $ref: '#/definitions/lifeGuide' },
+      { $ref: '#/definitions/storyBlock' },
+    ] },
     appGameCard: appGameCardSchema,
     lifeGuide: lifeGuideSchema,
+    storyBlock: storyBlockSchema,
     resourceQuestion: resourceQuestionSchema,
     resourceQuestionImage: resourceQuestionImageSchema,
     articleButton: {
@@ -115,6 +122,7 @@ const currentProtocol = {
     { id: 'article-button-language', version: 1 },
     { id: 'app-game-card', version: 1, schemaId: appGameCardSchema.$id },
     { id: 'life-guide', version: 1, schemaId: lifeGuideSchema.$id },
+    { id: 'story-block', version: 1, schemaId: storyBlockSchema.$id },
   ],
   nodes: [...protocolDefinition.nodes.map(node => {
     if (node.type === 'articleButton') return {
@@ -188,7 +196,33 @@ const currentProtocol = {
       { name: 'labels', type: 'object', required: false, description: 'Per-instance text overrides. Allowed keys and their English defaults are listed for each kind in the document schema.' },
     ],
     render: { mode: 'component', element: 'life-guide' },
+  }, {
+    type: 'storyBlock', description: 'Story section. Its kind is the business component ID.',
+    attributes: [
+      { name: 'kind', type: 'string', required: true, allowedValues: businessComponents.filter(c => c.nodeType === 'storyBlock').map(c => c.id) },
+      { name: 'title', type: 'string', required: false, description: 'Optional section heading for analysis, perspectives, timeline and reader choices. Highlights only have per-card titles.' },
+      { name: 'items', type: 'array', required: false, description: 'Required for highlights, perspectives and timeline. See documentSchema.definitions.storyBlock for the item fields.' },
+      { name: 'paragraphs', type: 'array', required: false, description: 'Required for analysis. Each entry is one paragraph of plain text.' },
+      { name: 'id', type: 'string', required: false, description: 'Required for reader choices. Stable question identifier.' },
+      { name: 'question', type: 'string', required: false, description: 'Optional prompt for reader choices only.' },
+      { name: 'options', type: 'array', required: false, description: 'Required for reader choices. At least two entries with an id and label.' },
+    ],
+    render: { mode: 'component', element: 'story-block' },
   }],
+  storyBlockRules: {
+    title: 'Show a nonblank section title before the content, independently of item titles and the reader question. Leave the heading out when missing or blank.',
+    layouts: {
+      story_highlights: 'Show cards with an author-entered icon, label, title and description.',
+      story_analysis: 'Display the paragraphs in order.',
+      story_perspectives: 'Show cards with a label and description for each perspective.',
+      story_timeline: 'Number items in order and display their titles and descriptions.',
+      story_choice: 'Show the optional question followed by a single-select group. Report {questionId, optionId} on selection. Never save reader state to the article.',
+    },
+    text: 'Treat all author content as plain text. For icons, omit empty values and none. Recognized icon names may use local glyphs. Never interpret author input as markup.',
+    tone: 'Highlights and perspectives accept a preset name or a six-digit hexadecimal color (#RRGGBB).',
+    presets: storyTones,
+    identity: 'Check story_choice question IDs across the entire article, including nested blocks. Each must be unique. Option IDs must be unique within each question. Enforce these checks in addition to JSON Schema.',
+  },
   lifeGuideRules: {
     labels: 'Use each nonblank labels override, otherwise use its English schema default. Format optionFallback with {index}, pointLabel with {index} and {label}, and progress with {checked} and {total}.',
     interactions: {

@@ -2,7 +2,7 @@
 // Playground only: persistence and business state deliberately live outside the library.
 import { ref } from 'vue'
 import { ArticleEditor, createEmptyDocument, getUsedComponents, validateProtocolDocument } from './index'
-import type { AppGameCardClick, AppGameLinkResolver, ArticleEditorError, ArticleEditorExpose, ProseMirrorJSON } from './index'
+import type { AppGameCardClick, AppGameLinkResolver, ArticleEditorError, ArticleEditorExpose, ProseMirrorJSON, StoryChoiceEvent } from './index'
 import { editorModules, initialDocument } from './editor/modules'
 import { demoImageUpload } from './demo-image-upload'
 import DemoAppGamePicker from './components/DemoAppGamePicker.vue'
@@ -11,10 +11,11 @@ import { resourceQuestionDemo } from './demo-resource-question'
 import './playground.css'
 
 const STORAGE_KEY = 'article-studio.protocol-v1.document'
+// Keep question IDs consistent between the JSON example and the example loaded in the canvas.
+const examples = editorModules.flatMap(module => module.createExample ? [module.createExample()] : [])
 function cloneSample(): ProseMirrorJSON {
   const sample = structuredClone(initialDocument)
-  const examples = editorModules.flatMap(module => module.createExample ? [module.createExample()] : [])
-  sample.content = [...(sample.content ?? []), ...examples, { type: 'paragraph' }]
+  sample.content = [...(sample.content ?? []), ...structuredClone(examples), { type: 'paragraph' }]
   sample.used_components = getUsedComponents(sample)
   return sample
 }
@@ -38,6 +39,10 @@ const demoAppGameLink: AppGameLinkResolver = (item, kind) =>
 function showDemoLink({ href, event }: AppGameCardClick) {
   event.preventDefault()
   status.value = '卡片跳转地址：' + href
+}
+
+function showStoryChoice({ questionId, optionId }: StoryChoiceEvent) {
+  status.value = `读者选择 · ${questionId} → ${optionId}`
 }
 
 function loadDraft() {
@@ -159,6 +164,7 @@ function renderJson() {
       :upload-image="demoImageUpload"
       :resolve-app-game-link="demoAppGameLink"
       @app-game-click="showDemoLink"
+      @story-choice="showStoryChoice"
       :max-image-size="2 * 1024 * 1024"
       height="calc(100vh - 96px)"
       @change="changeCount++"
@@ -172,7 +178,8 @@ function renderJson() {
     </ArticleEditor>
     <section v-if="showSecond" class="playground-second">
       <h2>独立实例（数据互不影响）</h2>
-      <ArticleEditor v-model="secondContent" :resolve-app-game-link="demoAppGameLink" @app-game-click="showDemoLink" :height="600" :show-inspector="false" :upload-image="demoImageUpload" :max-image-size="2 * 1024 * 1024">
+      <ArticleEditor v-model="secondContent" :resolve-app-game-link="demoAppGameLink" @app-game-click="showDemoLink"
+        @story-choice="showStoryChoice" :height="600" :show-inspector="false" :upload-image="demoImageUpload" :max-image-size="2 * 1024 * 1024">
         <template #app-game-picker="scope"><DemoAppGamePicker v-bind="scope" /></template>
         <template #resource-question-picker="{ current, select, cancel }"><DemoResourcePicker :current="current" @confirm="select" @cancel="cancel" /></template>
       </ArticleEditor>

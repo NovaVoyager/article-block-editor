@@ -35,7 +35,7 @@ export interface EditorModule {
   title: string
   description: string
   icon: string
-  group: 'basic' | 'extension' | 'lifeGuide'
+  group: 'basic' | 'extension' | 'lifeGuide' | 'story'
   create: () => ProseMirrorJSON
   createExample?: () => ProseMirrorJSON
 }

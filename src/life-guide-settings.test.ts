@@ -91,6 +91,28 @@ describe('life guide inspector', () => {
     wrapper.unmount()
   })
 
+  it('keeps nested tasks independently folded when moving or closing a group', async () => {
+    const guide = createLifeGuideAttrs('interactive_checklist')
+    guide.data.groups = [
+      { title: '到家', items: ['钥匙', '钱包'].map(label => ({ label, criterion: '', exception: '' })) },
+      { title: '出门', items: [] },
+    ]
+    const { wrapper, current } = settings(guide)
+    const matching = (text: string) => wrapper.findAll('.inspector-item-toggle').find(el => el.text().includes(text))!
+    expect(matching('钱包').attributes('aria-expanded')).toBe('false')
+    await matching('钱包').trigger('click')
+    await matching('钥匙').trigger('click')
+    await matching('到家').trigger('click')
+    expect(current.value).toBe(guide)
+    await wrapper.get('[aria-label="下移分组 1"]').trigger('click')
+    expect(matching('到家').attributes('aria-expanded')).toBe('false')
+    await matching('到家').trigger('click')
+    expect(matching('钥匙').attributes('aria-expanded')).toBe('false')
+    expect(matching('钱包').attributes('aria-expanded')).toBe('true')
+    expect(matching('出门').attributes('aria-expanded')).toBe('false')
+    wrapper.unmount()
+  })
+
   it('edits nested checklist tasks and records the supporting source separately', async () => {
     const { wrapper, current, button, field } = settings(createLifeGuideAttrs('interactive_checklist'))
     await button('添加分组').trigger('click')

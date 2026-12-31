@@ -1,18 +1,3 @@
-.article-studio .article-editor .life-guide {
-  display: grid;
-  gap: 14px;
-  container-type: inline-size;
-  margin: 18px 0;
-  padding: clamp(14px, 3%, 24px);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fffefa;
-  font-family: inherit;
-  font-size: 14px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
 .article-studio .article-editor .life-guide[hidden],
 .article-studio .article-editor .life-guide [hidden] { display: none; }
 .article-studio .article-editor .life-guide h3,
@@ -20,7 +5,6 @@
 .article-studio .article-editor .life-guide figure { margin: 0; }
 .article-studio .life-guide header small,
 .article-studio .life-guide figcaption { color: var(--muted); font-size: 12px; }
-.article-studio .article-editor .life-guide h3 { font-size: 20px; }
 .article-studio .life-guide .guide-entry,
 .article-studio .life-guide [data-guide-step] { display: grid; gap: 8px; min-width: 0; }
 .article-studio .life-guide .guide-entry { border-top: 1px solid var(--line); padding-top: 10px; }

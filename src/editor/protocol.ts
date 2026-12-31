@@ -2,6 +2,7 @@ import Ajv, { type ErrorObject } from 'ajv'
 import { getUsedComponents } from '../protocol/business-components'
 import { lifeGuideTestIssues, type LifeGuideAttrs } from './life-guide'
 import { normalizeLifeGuideLabels } from './life-guide-copy'
+import { storyBlockAttrs, storyIdentityErrors } from './story-block'
 import { baseDocumentSchema, currentDocumentSchema } from '../protocol/current-protocol'
 import { normalizeColor } from './text-formatting'
 import { normalizeFontSize } from './font-size'
@@ -26,7 +27,9 @@ export function toProtocolJSON(document: ProseMirrorJSON): ProseMirrorJSON {
 
 export function validateProtocolDocument(document: ProseMirrorJSON): ValidationResult {
   const valid = validate(document)
-  const errors = valid ? resourceIdentityErrors(document) : (validate.errors ?? []).map(formatError)
+  const errors = valid
+    ? [...resourceIdentityErrors(document), ...storyIdentityErrors(document)]
+    : (validate.errors ?? []).map(formatError)
   return {
     valid: errors.length === 0,
     errors,
@@ -107,6 +110,8 @@ function sanitizeNode(node: ProseMirrorJSON): ProseMirrorJSON {
       return { type: 'articleButton', attrs: sanitizeButtonAttrs(node.attrs) }
     case 'appGameCard':
       return { type: 'appGameCard', attrs: appGameAttrs(node.attrs as unknown as AppGameCardAttrs) }
+    case 'storyBlock':
+      return { type: 'storyBlock', attrs: storyBlockAttrs(node.attrs) }
     case 'lifeGuide': {
       const { kind, title, intro, sources, data, labels: overrides } = (node.attrs ?? {}) as Partial<LifeGuideAttrs>
       const labels = kind && normalizeLifeGuideLabels(kind, overrides)

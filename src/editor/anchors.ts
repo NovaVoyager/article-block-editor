@@ -3,19 +3,31 @@ import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Mapping } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import { newIdentity } from './resource-question'
+import { newIdentity } from './identity'
+import { createStoryQuestionId } from './story-block'
 
 export const anchorHighlightKey = new PluginKey<string | null>('articleAnchorHighlight')
+
+const isResource = (node: PMNode) => node.type.name === 'resourceQuestion'
+const isStoryChoice = (node: PMNode) => node.type.name === 'storyBlock' && node.attrs.kind === 'story_choice'
+// Resource questions and story choices use independent ID spaces.
+const identityRules = [
+  { field: 'anchorId', eligible: (node: PMNode) => ['paragraph', 'heading'].includes(node.type.name), create: () => newIdentity('paragraph') },
+  { field: 'id', eligible: isResource, create: () => newIdentity('question') },
+  { field: 'revealKey', eligible: isResource, create: () => newIdentity('question') },
+  { field: 'id', eligible: isStoryChoice, create: createStoryQuestionId },
+] as const
 
 /** Copies are new article instances; their navigation still points to original targets. */
 export function copyWithFreshIdentities(node: PMNode): PMNode {
   if (node.isText) return node
   const attrs = { ...node.attrs }
   if (attrs.anchorId) attrs.anchorId = newIdentity('paragraph')
-  if (node.type.name === 'resourceQuestion') {
+  if (isResource(node)) {
     attrs.id = newIdentity('question')
     attrs.revealKey = attrs.id
   }
+  if (isStoryChoice(node)) attrs.id = createStoryQuestionId()
   const children: PMNode[] = []
   node.forEach(child => children.push(copyWithFreshIdentities(child)))
   return node.type.create(attrs, Fragment.fromArray(children), node.marks)
@@ -69,10 +81,7 @@ export const ParagraphAnchors = Extension.create({
         transactions.forEach(tr => mapping.appendMapping(tr.mapping))
         const tr = state.tr
         // Prefer the surviving original, even when a duplicate was inserted before it.
-        for (const field of ['anchorId', 'id', 'revealKey'] as const) {
-          const eligible = (node: PMNode) => field === 'anchorId'
-            ? ['paragraph', 'heading'].includes(node.type.name)
-            : node.type.name === 'resourceQuestion'
+        for (const { field, eligible, create } of identityRules) {
           const previous = new Map<string, { node: PMNode; pos: number }>()
           oldState.doc.descendants((node, pos) => {
             if (eligible(node) && node.attrs[field]) previous.set(node.attrs[field], { node, pos })
@@ -82,7 +91,7 @@ export const ParagraphAnchors = Extension.create({
             if (!eligible(node)) return
             const value = node.attrs[field] as string | null
             if (!value) {
-              if (field !== 'anchorId') tr.setNodeMarkup(pos, undefined, { ...tr.doc.nodeAt(pos)!.attrs, [field]: newIdentity('question') })
+              if (field !== 'anchorId') tr.setNodeAttribute(pos, field, create())
               return
             }
             const group = groups.get(value) ?? []
@@ -97,10 +106,7 @@ export const ParagraphAnchors = Extension.create({
               ?? group.find(item => item.node === original?.node) ?? group[0]
             for (const item of group) {
               if (item === keeper) continue
-              tr.setNodeMarkup(item.pos, undefined, {
-                ...tr.doc.nodeAt(item.pos)!.attrs,
-                [field]: newIdentity(field === 'anchorId' ? 'paragraph' : 'question'),
-              })
+              tr.setNodeAttribute(item.pos, field, create())
             }
           }
         }

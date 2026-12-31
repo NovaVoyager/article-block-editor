@@ -7,10 +7,106 @@ import { editorModules, initialDocument } from './modules'
 import { getUsedComponents } from '../protocol/business-components'
 import { createLifeGuideAttrs, type LifeGuideKind } from './life-guide'
 import { formatLifeGuideLabel, getLifeGuideLabelDefaults, resolveLifeGuideLabels } from './life-guide-copy'
+import { createStoryBlockAttrs, isStoryTone, storyTones, validStoryBlockNode, type StoryBlockKind } from './story-block'
 import { toProtocolJSON, validateLifeGuidePublication, validateProtocolDocument, validateProtocolV1Document } from './protocol'
 import { normalizeColor } from './text-formatting'
 import { normalizeFontSize } from './font-size'
 import type { ProseMirrorJSON } from './types'
+
+describe('Story block protocol', () => {
+  const kinds: StoryBlockKind[] = ['story_highlights', 'story_analysis', 'story_perspectives', 'story_timeline', 'story_choice']
+
+  it('exports each nested kind once in reading order and detaches the authored data', () => {
+    const nodes = kinds.map(kind => ({ type: 'storyBlock', attrs: createStoryBlockAttrs(kind) }))
+    const value = { type: 'doc', content: [{ type: 'blockquote', content: nodes }, ...nodes.slice(0, 4)] }
+    const saved = toProtocolJSON(value)
+    expect(saved.used_components).toEqual(kinds)
+    expect(saved.content).toEqual(value.content)
+    expect(validateProtocolDocument(saved)).toEqual({ valid: true, errors: [] })
+    expect(validateProtocolV1Document(value).valid).toBe(false)
+    const attrs = nodes[0]!.attrs
+    if (attrs.kind !== 'story_highlights') throw new Error('Expected highlights')
+    attrs.items[0]!.icon = '🔥'
+    expect(saved.content![0]!.content![0]!.attrs!.items).toEqual([{ ...attrs.items[0], icon: '' }])
+  })
+
+  it('keeps icons and custom colors as authored and validates both color-bearing kinds', () => {
+    const label = '  Lily  '
+    for (const tone of [...Object.keys(storyTones), '#4AbC09', '#fff', 'red', '#ff00ff00', 'url(/image)', null]) {
+      const accepted = typeof tone === 'string' && (Object.hasOwn(storyTones, tone) || tone === '#4AbC09')
+      expect(isStoryTone(tone)).toBe(accepted)
+      for (const kind of ['story_highlights', 'story_perspectives'] as const) {
+        const item = { ...createStoryBlockAttrs(kind).items[0], label, tone }
+        if (kind === 'story_highlights') Object.assign(item, { icon: '🔥' })
+        const node = { type: 'storyBlock', attrs: { kind, items: [item] } }
+        expect(validStoryBlockNode(node)).toBe(accepted)
+        expect(validateProtocolDocument({ type: 'doc', content: [node] }).valid).toBe(accepted)
+        if (accepted) expect(toProtocolJSON(node)).toEqual(node)
+      }
+    }
+  })
+
+  it('accepts optional section titles on four kinds and round-trips legacy content without adding titles', () => {
+    const schema = getSchema(createProtocolExtensions())
+    for (const kind of ['story_analysis', 'story_perspectives', 'story_timeline', 'story_choice'] as const) {
+      const attrs = createStoryBlockAttrs(kind)
+      expect(attrs.title).toBe('')
+      if (attrs.kind === 'story_choice') attrs.question = 'Would you invite June?'
+      if (attrs.kind === 'story_timeline') attrs.items[0]!.title = 'The stitches'
+      const node = { type: 'storyBlock', attrs }
+      for (const title of ['  A different perspective  ', '', undefined]) {
+        if (title == null) delete attrs.title
+        else attrs.title = title
+        const doc = { type: 'doc', content: [node] }
+        expect(validStoryBlockNode(node)).toBe(true)
+        expect(validateProtocolDocument(doc).valid).toBe(true)
+        expect(toProtocolJSON(schema.nodeFromJSON(doc).toJSON()).content).toEqual(doc.content)
+      }
+      expect(validStoryBlockNode({ type: 'storyBlock', attrs: { ...attrs, title: 42 } })).toBe(false)
+    }
+  })
+
+  it('uses kind-specific fields only, excluding highlight headings, irrelevant defaults and reader state', () => {
+    const highlights = createStoryBlockAttrs('story_highlights')
+    expect(highlights).not.toHaveProperty('title')
+    const withHeading = { ...highlights, title: 'Heading' }
+    expect(toProtocolJSON({ type: 'storyBlock', attrs: withHeading }).attrs).toEqual(highlights)
+    const choice = createStoryBlockAttrs('story_choice')
+    delete choice.question
+    expect(validStoryBlockNode({ type: 'storyBlock', attrs: choice })).toBe(true)
+    const raw = { ...choice, items: null, paragraphs: null, question: null, selected: 1 }
+    expect(toProtocolJSON({ type: 'storyBlock', attrs: raw }).attrs).toEqual(choice)
+    for (const attrs of [
+      withHeading, { ...choice, selected: 1 }, { ...choice, id: ' ' },
+      { ...choice, options: choice.options.slice(0, 1) },
+      { ...choice, options: [...choice.options, { id: '', label: 'No' }] },
+      { kind: 'story_analysis', paragraphs: [1] }, { kind: 'story_analysis', paragraphs: [] },
+      { kind: 'story_timeline', items: [{ title: 'Missing description' }] },
+      { kind: 'story_highlights', items: [{ ...createStoryBlockAttrs('story_highlights').items[0], icon: {} }] },
+    ]) {
+      const node = { type: 'storyBlock', attrs }
+      expect(validStoryBlockNode(node)).toBe(false)
+      expect(validateProtocolDocument({ type: 'doc', content: [node] }).valid).toBe(false)
+    }
+  })
+
+  it('requires distinct question IDs across nested blocks and option IDs within each question', () => {
+    const first = { type: 'storyBlock', attrs: createStoryBlockAttrs('story_choice') }
+    const second = { type: 'storyBlock', attrs: createStoryBlockAttrs('story_choice') }
+    expect(new Set([...first.attrs.options, ...second.attrs.options].map(option => option.id)).size).toBe(4)
+    second.attrs.options = first.attrs.options.map(option => ({ ...option }))
+    const doc = { type: 'doc', content: [first, { type: 'blockquote', content: [second] }] }
+    expect(validateProtocolDocument(doc).valid).toBe(true)
+    expect(toProtocolJSON(doc).used_components).toEqual(['story_choice'])
+    second.attrs.id = first.attrs.id
+    second.attrs.options[1]!.id = second.attrs.options[0]!.id
+    expect(validStoryBlockNode(second)).toBe(false)
+    expect(validateProtocolDocument(doc).errors).toEqual([
+      expect.stringContaining('/content/1/content/0/attrs/id'),
+      expect.stringContaining('/content/1/content/0/attrs/options/1/id'),
+    ])
+  })
+})
 
 describe('Article Content Protocol v1 adapter', () => {
   it('exports the six exact life guide IDs in reading order with detached authored content', () => {

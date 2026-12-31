@@ -8,6 +8,8 @@ export { createLifeGuideAttrs, lifeGuideLabels, lifeGuideTestIssues, safeLifeGui
 export type { LifeGuideKind, LifeGuideAttrs, LifeGuideSource, LifeGuideData } from './editor/life-guide'
 export { getLifeGuideLabelDefaults, resolveLifeGuideLabels, formatLifeGuideLabel } from './editor/life-guide-copy'
 export type { LifeGuideLabelOverrides, LifeGuideLabelKey } from './editor/life-guide-copy'
+export { createStoryBlockAttrs, createStoryQuestionId, createStoryOptionId, isStoryTone, storyBlockLabels, storyTones } from './editor/story-block'
+export type { StoryBlockAttrs, StoryBlockKind, StoryChoiceEvent, StoryTone } from './editor/story-block'
 export type { ArticleEditorProps, ArticleEditorExpose, ArticleEditorError } from './editor/public-types'
 export type { ImageUploadHandler, ImageUploadContext, ImageUploadResult } from './editor/public-types'
 export type { ProseMirrorJSON, MarkJSON, ValidationResult } from './editor/types'

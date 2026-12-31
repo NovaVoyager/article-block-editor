@@ -39,6 +39,7 @@ function newGroup(): LifeGuideData['interactive_checklist']['groups'][number] {
     <template v-if="guide.kind === 'try_it_yourself'">
       <LifeGuideFields :value="guide.data" :fields="[{ key: 'question', label: '观察问题' }]" @patch="patchData" />
       <LifeGuideList :items="guide.data.options" label="观察选项" :create="() => ({ label: '', condition: '', nextStep: '', stop: '' })"
+        :summary="item => item.label || item.nextStep"
         @update="patchData({ options: $event })" v-slot="{ item, replace }">
         <LifeGuideFields :value="item" :fields="[
           { key: 'label', label: '观察到的现象' }, { key: 'condition', label: '需要核对的条件', multiline: true },
@@ -59,11 +60,13 @@ function newGroup(): LifeGuideData['interactive_checklist']['groups'][number] {
         { key: 'result', label: '实际观察与结果', multiline: true }, { key: 'limits', label: '适用范围与局限', multiline: true },
       ]" @patch="patchData" />
       <LifeGuideList :items="guide.data.records" label="原始记录" :create="() => ({ label: '', url: '' })"
+        :summary="item => item.label || item.url"
         @update="patchData({ records: $event })" v-slot="{ item, replace }">
         <LifeGuideFields :value="item" :fields="[{ key: 'label', label: '记录说明' }, { key: 'url', label: '记录或附件地址', url: true }]"
           @patch="replace({ ...item, ...$event })" />
       </LifeGuideList>
       <LifeGuideList :items="guide.data.photos" label="实拍照片" :create="() => ({ alt: '', src: '' })"
+        :summary="item => item.alt || (item.src.startsWith('data:') ? '本地图片' : item.src)"
         @update="patchData({ photos: $event })" v-slot="{ item, replace }">
         <LifeGuideFields :value="item" :fields="[{ key: 'src', label: '实拍图片地址', url: true }, { key: 'alt', label: '照片描述' }]"
           @patch="replace({ ...item, ...$event })" />
@@ -80,9 +83,11 @@ function newGroup(): LifeGuideData['interactive_checklist']['groups'][number] {
 
     <template v-else-if="guide.kind === 'interactive_checklist'">
       <LifeGuideList :items="guide.data.groups" label="分组" :create="newGroup"
+        :summary="group => group.title"
         @update="patchData({ groups: $event })" v-slot="{ item: group, replace: replaceGroup }">
         <LifeGuideFields :value="group" :fields="[{ key: 'title', label: '分组名称' }]" @patch="replaceGroup({ ...group, ...$event })" />
         <LifeGuideList :items="group.items" label="核对项" :create="() => ({ label: '', criterion: '', exception: '' })"
+          :summary="item => item.label"
           @update="replaceGroup({ ...group, items: $event })" v-slot="{ item, replace }">
           <LifeGuideFields :value="item" :fields="[
             { key: 'label', label: '任务' }, { key: 'criterion', label: '完成判据', multiline: true }, { key: 'exception', label: '例外情况', multiline: true },
@@ -93,6 +98,7 @@ function newGroup(): LifeGuideData['interactive_checklist']['groups'][number] {
     </template>
 
     <LifeGuideList v-else-if="guide.kind === 'practical_tips'" :items="guide.data.tips" label="技巧"
+      :summary="item => item.action"
       :create="() => ({ action: '', when: '', limit: '', steps: '', alternative: '' })"
       @update="patchData({ tips: $event })" v-slot="{ item, replace }">
       <LifeGuideFields :value="item" :fields="[
@@ -104,6 +110,7 @@ function newGroup(): LifeGuideData['interactive_checklist']['groups'][number] {
 
     <h3 class="guide-source-heading">数据与证据</h3>
     <LifeGuideList :items="guide.sources" label="来源" :create="() => ({ publisher: '', title: '', reference: '', supports: '' })"
+      :summary="item => item.title || item.publisher || item.reference"
       @update="patchGuide({ sources: $event })" v-slot="{ item, replace }">
       <LifeGuideFields :value="item" :fields="[
         { key: 'publisher', label: '机构或作者' }, { key: 'title', label: '资料名称' },
@@ -121,12 +128,6 @@ function newGroup(): LifeGuideData['interactive_checklist']['groups'][number] {
   border-radius: 8px; background: white; color: inherit; font: inherit; line-height: 1.45;
 }
 .article-studio .guide-settings textarea:focus { outline-color: var(--accent); }
-.article-studio .guide-settings .guide-list { display: grid; gap: 8px; margin: 12px 0; min-width: 0; }
-.article-studio .guide-settings .guide-list-item { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 8px; }
-.article-studio .guide-settings .guide-row-tools { display: flex; align-items: center; gap: 3px; margin-bottom: 7px; }
-.article-studio .guide-settings .guide-row-tools strong { flex: 1; font-size: 11px; }
-.article-studio .guide-settings .guide-row-tools button { min-height: 28px; padding: 4px; }
-.article-studio .guide-settings .guide-add { justify-self: start; }
 .article-studio .guide-settings .guide-position-map { position: relative; margin: 12px 0; }
 .article-studio .guide-settings .guide-position-map img { display: block; width: 100%; height: auto; }
 .article-studio .guide-settings .guide-position-target { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; cursor: crosshair; }

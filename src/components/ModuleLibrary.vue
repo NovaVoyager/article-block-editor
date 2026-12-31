@@ -10,18 +10,20 @@ import {
   Quote,
   Table2,
   ListChecks, ScanEye, Columns2, FlaskConical, ClipboardCheck, Lightbulb,
+  Sparkles, AlignLeft, Users, ListOrdered, CircleCheck,
 } from '@lucide/vue'
 import { computed, ref, useId, type Component } from 'vue'
 import type { EditorModule, ProseMirrorJSON } from '../editor/types'
 
 const props = defineProps<{ modules: EditorModule[] }>()
 const emit = defineEmits<{ insert: [node: ProseMirrorJSON] }>()
-const expanded = ref({ basic: true, extension: true, lifeGuide: true })
+const expanded = ref({ basic: true, extension: true, lifeGuide: true, story: true })
 const groupId = useId()
 const groupDefinitions: { id: EditorModule['group']; title: string }[] = [
   { id: 'basic', title: '基础内容' },
   { id: 'extension', title: '扩展' },
   { id: 'lifeGuide', title: '生活指南' },
+  { id: 'story', title: '剧情组件' },
 ]
 const groups = computed(() => groupDefinitions.map(group => ({
   ...group,
@@ -43,6 +45,11 @@ const icons: Record<string, Component> = {
   our_tests: FlaskConical,
   interactive_checklist: ListChecks,
   practical_tips: Lightbulb,
+  story_highlights: Sparkles,
+  story_analysis: AlignLeft,
+  story_perspectives: Users,
+  story_timeline: ListOrdered,
+  story_choice: CircleCheck,
 }
 
 function startDrag(event: DragEvent, module: EditorModule) {

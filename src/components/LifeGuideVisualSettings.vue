@@ -65,7 +65,8 @@ function editCoordinate(point: Point, key: 'x' | 'y', event: Event, replace: (va
         :aria-label="`选择标注 ${index + 1} 以调整位置`" @click="pointToPosition = index">{{ index + 1 }}</button>
     </div>
   </template>
-  <LifeGuideList :items="data.points" label="标注" :create="newPoint" @update="setPoints" v-slot="{ item, replace }">
+  <LifeGuideList :items="data.points" label="标注" :summary="item => item.label || item.detail"
+    :create="newPoint" @update="setPoints" v-slot="{ item, replace }">
     <div class="field-row">
       <label class="field-label"><span>水平位置 (%)</span>
         <input type="number" min="0" max="100" step="0.1" :value="item.x" @change="editCoordinate(item, 'x', $event, replace)" />

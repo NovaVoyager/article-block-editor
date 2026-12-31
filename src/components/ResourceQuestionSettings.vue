@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import type { ParagraphTarget, ResourceQuestionAttrs } from '../editor/resource-question'
 import ImageFilePicker from './ImageFilePicker.vue'
+import InspectorListItem from './InspectorListItem.vue'
 const props = defineProps<{ question: ResourceQuestionAttrs; targets: ParagraphTarget[]; readonly?: boolean; canUpload?: boolean; uploading?: boolean }>()
 const emit = defineEmits<{
   choose: []
@@ -11,9 +12,10 @@ const emit = defineEmits<{
   upload: [files: File[]]
 }>()
 const search = ref('')
-watch(() => props.question.id, () => { search.value = '' })
+watch([() => props.question.id, () => props.question.resourceId], () => { search.value = '' })
 const filtered = computed(() => props.targets.filter(target => target.label.toLowerCase().includes(search.value.toLowerCase())))
 const targetFor = (anchor?: string) => anchor ? props.targets.find(target => target.anchorId === anchor) : undefined
+const missingTarget = (anchor?: string) => !!anchor && !targetFor(anchor)
 function optionsFor(anchor?: string) {
   const current = targetFor(anchor)
   return current && !filtered.value.includes(current) ? [current, ...filtered.value] : filtered.value
@@ -63,24 +65,26 @@ async function updateImageSource(event: Event) {
     <h3>选项跳转段落</h3>
     <p class="resource-help">新绑定使用选项 ID 作为段落锚点。旧绑定可重新选择目标或点击“使用选项 ID 作为锚点”转换；冲突时保留原绑定。</p>
     <label class="field-label"><span>搜索正文或标题</span><input v-model="search" type="search" placeholder="输入目标段落文字" /></label>
-    <div v-for="option in question.options" :key="option.id" class="resource-binding">
-      <strong>{{ option.label }}</strong><small>选项 ID：{{ option.id }}</small>
+    <InspectorListItem v-for="(option, index) in question.options" :key="JSON.stringify([question.id, question.resourceId, option.id])"
+      class="resource-binding" :label="`选项 ${index + 1}`" :summary="option.label" :default-open="index === 0"
+      :warning="missingTarget(option.targetAnchorId) ? '目标已失效' : undefined">
+      <small>选项 ID：{{ option.id }}</small>
       <small v-if="option.targetAnchorId">目标锚点：{{ option.targetAnchorId }}</small>
       <label class="field-label">
         <span>目标段落</span>
         <select :aria-label="`${option.label}的目标段落`" :disabled="readonly" :value="targetFor(option.targetAnchorId)?.pos ?? (option.targetAnchorId ? 'missing' : '')" @change="bind(option.id, $event)">
           <option value="">不跳转</option>
-          <option v-if="option.targetAnchorId && !targetFor(option.targetAnchorId)" value="missing" disabled>目标段落已失效，请重新绑定</option>
+          <option v-if="missingTarget(option.targetAnchorId)" value="missing" disabled>目标段落已失效，请重新绑定</option>
           <option v-for="target in optionsFor(option.targetAnchorId)" :key="target.pos" :value="target.pos">{{ target.label }}</option>
         </select>
       </label>
-      <p v-if="option.targetAnchorId && !targetFor(option.targetAnchorId)" class="resource-warning" role="status">原目标已不存在，不会执行跳转。</p>
+      <p v-if="missingTarget(option.targetAnchorId)" class="resource-warning" role="status">原目标已不存在，不会执行跳转。</p>
       <div class="resource-binding-actions">
         <button class="action-button ghost" type="button" :disabled="!targetFor(option.targetAnchorId)" @click="emit('navigate', option.targetAnchorId)">定位查看</button>
         <button class="action-button ghost" type="button" :disabled="readonly || !option.targetAnchorId" @click="emit('bind', option.id, null)">清除绑定</button>
         <button v-if="option.targetAnchorId && option.targetAnchorId !== option.id && targetFor(option.targetAnchorId)" class="action-button ghost" type="button" :disabled="readonly" @click="emit('bind', option.id, targetFor(option.targetAnchorId)!.pos)">使用选项 ID 作为锚点</button>
       </div>
-    </div>
+    </InspectorListItem>
     <p v-if="!question.options.length" class="resource-help">选择资源后即可为每个选项绑定目标段落。</p>
     <label class="resource-switch"><input type="checkbox" :checked="question.hideFollowing" :disabled="readonly" @change="emit('patch', { hideFollowing: ($event.target as HTMLInputElement).checked })" />隐藏后续内容</label>
     <label class="field-label"><span>解锁标识 revealKey</span><input :value="question.revealKey" :disabled="readonly" @change="updateRevealKey" /></label>

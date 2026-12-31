@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { closeHistory } from '@tiptap/pm/history'
+import { newIdentity } from './identity'
 import type { ProseMirrorJSON } from './types'
 import type { ImageUploadResult } from './public-types'
 import imageSchema from '../protocol/resource-question-image-v1.schema.json'
@@ -52,7 +53,6 @@ export interface ParagraphTarget {
   anchorId: string | null
   label: string
 }
-export const newIdentity = (prefix: string) => `${prefix}-${crypto.randomUUID()}`
 
 export function createResourceQuestion(): ProseMirrorJSON {
   const id = newIdentity('question')
